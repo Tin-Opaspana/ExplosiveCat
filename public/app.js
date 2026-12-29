@@ -351,11 +351,11 @@ function announce(old, next) {
     if (e.type === 'play') {
       play('card', delay);
       play(e.card, delay + 0.15);
-      speak(`${called(e.player)} ใช้งาน ${cardName(e.card)}${e.target ? ` ใส่ ${called(e.target)}` : ''}`);
+      speak(`${called(e.player)} ใช้งาน ${cardName(e.card)}${e.target ? ` ใส่ ${called(e.target)}` : ''}`, delay + 0.75);
     } else if (e.type === 'shield') {
       play('shield', delay);
       play('shuffle', delay + 1.05);
-      speak(`${called(e.player)} ใช้งาน ร่มกันพลุ`);
+      speak(`${called(e.player)} ใช้งาน ร่มกันพลุ`, delay + 1.1);
     } else if (e.type === 'out') {
       play('draw', delay);
       play('out', delay + 0.6);

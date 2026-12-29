@@ -3,6 +3,7 @@
 const KEY = 'nuu-phlu-taek-muted';
 let context = null;
 let out = null;
+let bus = null; // carries one effect at its own level
 let hiss = null;
 let muted = false;
 try { muted = localStorage.getItem(KEY) === '1'; } catch { /* no storage */ }
@@ -29,7 +30,7 @@ function envelope(at, length, volume) {
   gain.gain.setValueAtTime(0.0001, at);
   gain.gain.exponentialRampToValueAtTime(volume, at + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-  gain.connect(out);
+  gain.connect(bus);
   return gain;
 }
 function tone(at, from, to, length, volume = 0.3, type = 'triangle') {
@@ -53,6 +54,25 @@ function noise(at, from, to, length, volume = 0.3, type = 'bandpass') {
   source.start(at, Math.random());
   source.stop(at + length + 0.05);
 }
+
+// Measured so that every effect is about equally loud, with the launch loudest.
+const LEVELS = {
+  turn: 2.7,
+  pass: 11.7,
+  draw: 14.2,
+  card: 13.5,
+  peek: 4.8,
+  swap: 4.2,
+  shortcut: 5.2,
+  reverse: 6.6,
+  recall: 6.3,
+  find: 7.0,
+  boom: 4.8,
+  shield: 8.3,
+  shuffle: 13.6,
+  out: 2.0,
+  win: 2.4,
+};
 
 const SOUNDS = {
   turn: (t) => { tone(t, 660, 660, 0.18); tone(t + 0.13, 990, 990, 0.3); },
@@ -78,26 +98,37 @@ const SOUNDS = {
 };
 
 export function play(name, delay = 0) {
-  if (!muted && context?.state === 'running') SOUNDS[name](context.currentTime + 0.02 + delay);
+  if (muted || context?.state !== 'running') return;
+  bus = context.createGain();
+  bus.gain.value = LEVELS[name];
+  bus.connect(out);
+  SOUNDS[name](context.currentTime + 0.02 + delay);
 }
 
 let voice = null;
+// Natural (AI) voices first: Edge calls them "Online (Natural)". Old built-in voices are the last choice.
 function findVoice() {
-  voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().replace('_', '-').startsWith('th')) ?? null;
+  const score = (v) => (/natural|neural/i.test(v.name) ? 3 : /premium|enhanced|google/i.test(v.name) ? 2 : v.localService ? 0 : 1);
+  [voice = null] = speechSynthesis.getVoices()
+    .filter((v) => v.lang.toLowerCase().startsWith('th'))
+    .sort((a, b) => score(b) - score(a));
 }
 const canSpeak = 'speechSynthesis' in window;
 if (canSpeak) {
   findVoice();
   speechSynthesis.addEventListener?.('voiceschanged', findVoice);
 }
-export function speak(text) {
-  if (muted || !canSpeak || !voice) return;
+export function speak(text, delay = 0) {
+  if (canSpeak) setTimeout(say, delay * 1000, text);
+}
+function say(text) {
+  if (muted || !voice) return;
   // When moves come faster than speech, drop the backlog and say the newest.
   if (speechSynthesis.pending) speechSynthesis.cancel();
   const line = new SpeechSynthesisUtterance(text);
   line.voice = voice;
   line.lang = voice.lang;
-  line.rate = 1.1;
+  line.rate = 1;
   speechSynthesis.speak(line);
 }
 

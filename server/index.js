@@ -10,6 +10,7 @@ import * as rules from './game.js';
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/cards.js': ['cards.js', 'text/javascript; charset=utf-8'],
   '/scene.js': ['scene.js', 'text/javascript; charset=utf-8'],
   '/sound.js': ['sound.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],

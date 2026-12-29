@@ -66,7 +66,8 @@ game      null in the lobby, otherwise:
   peeked        cards seen with ส่องไฟฉาย this turn, top first, or null.
                 This is what you saw then; it does not change after a swap
   canPeek       whether ส่องไฟฉาย can be played now
-  players       [{id, alive, shield, handCount}]. shield is true until ร่มกันพลุ is used
+  players       [{id, alive, shield, handCount}]. shield is true until ร่มกันพลุ is used.
+                Screens show it as a card, but hand and handCount do not include it
   winners       player ids
   logCount      total events so far this game, to tell which log entries are new
   log           last 12 events:

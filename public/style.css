@@ -70,15 +70,12 @@ button.seat, .stage button.seat { pointer-events: auto; min-height: 44px; backgr
 
 /* Cards look like paper labels from firework boxes */
 .hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
-.card { position: relative; display: flex; flex-direction: column; gap: .35rem; padding: 1.75rem .75rem .75rem; text-align: left; border: 2px solid var(--night); border-radius: 6px; background: var(--tint); overflow: hidden; }
-.card::before { content: ""; position: absolute; inset: 0 0 auto; height: 1rem; background: repeating-linear-gradient(90deg, var(--night) 0 .75rem, var(--paper) .75rem 1.5rem); }
-.card svg { width: 3rem; }
+.card { position: relative; display: flex; flex-direction: column; gap: .35rem; padding: .5rem .5rem .75rem; text-align: left; border: 2px solid var(--night); border-radius: 6px; background: var(--paper); overflow: hidden; }
+.card svg { width: 100%; height: auto; border-radius: 3px; }
 .card .name { font-weight: 700; font-size: 1.05rem; }
 .card span:last-child { font-size: .875rem; line-height: 1.45; }
 .card[aria-pressed="true"] { background: var(--lamp); box-shadow: 0 0 0 3px var(--night); }
 .card:disabled { opacity: .6; }
-.c-peek { --tint: #ffe9ad; } .c-swap { --tint: #bfe9de; } .c-shortcut { --tint: #d6ddf8; }
-.c-reverse { --tint: #fbcfde; } .c-recall { --tint: #ffd6b8; }
 .actions { justify-content: center; margin-top: 1rem; }
 .log { margin: 1rem 0 0; padding: 0; list-style: none; font-size: .925rem; }
 .log li { padding: .3rem 0; border-top: 1px solid #a9cfc6; }
@@ -105,10 +102,9 @@ button.seat, .stage button.seat { pointer-events: auto; min-height: 44px; backgr
 .dock { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: .4rem; justify-items: center; padding: .4rem; pointer-events: none; }
 .dock > * { pointer-events: auto; }
 .dock .hand { display: flex; gap: .4rem; margin: 0; max-width: 100%; overflow-x: auto; padding: 5px; }
-.dock .card { flex: 0 0 6.25rem; align-items: center; gap: .1rem; padding: 1.3rem .3rem .4rem; text-align: center; }
-.dock .card:disabled { opacity: 1; filter: brightness(.72); }
-.dock .card::before { height: .7rem; }
-.dock .card svg { width: 2.4rem; } .dock .card .name { font-size: .875rem; line-height: 1.8; }
+.dock .card { flex: 0 0 6.25rem; align-items: center; gap: .1rem; padding: 0 0 .2rem; text-align: center; }
+.dock .card.off { filter: brightness(.8); }
+.dock .dock .card svg { width: 100%; height: auto; } .dock .card .name { font-size: .875rem; line-height: 1.8; }
 .dock .card .does { display: none; }
 /* While the torch is on, hide everything except the cards it finds */
 .stage.peeking ~ *, .stage.peeking .seat { visibility: hidden !important; }
@@ -134,3 +130,34 @@ button.seat, .stage button.seat { pointer-events: auto; min-height: 44px; backgr
   .dock .card { flex-basis: 5.4rem; }
 }
 .guide .credit { margin-top: 1rem; font-size: .8125rem; }
+.stage button.corner { min-height: 0; background: var(--night); color: var(--paper); border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+.pop.pick .picture { width: 9rem; height: auto; border-radius: 6px; }
+.chips { justify-content: center; gap: .4rem; } .chips .btn { min-height: 36px; padding: .1rem .6rem; font-size: .8125rem; }
+.guide dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .75rem; }
+.guide dl div { display: grid; grid-template-columns: 5rem 1fr; column-gap: .75rem; align-content: start; } .guide dl .picture { grid-row: span 2; width: 5rem; border-radius: 4px; }
+.guide dd { font-size: .9rem; }
+
+.viewer, .settings { padding: 0; border: 4px solid var(--night); border-radius: 12px; background: var(--paper); color: var(--night); }
+.viewer { width: min(21rem, 90vw); text-align: center; } .settings { width: min(24rem, 92vw); }
+.viewer::backdrop, .settings::backdrop { background: rgb(10 30 36 / .78); }
+.viewer .picture { display: block; width: 100%; max-height: 52dvh; }
+.viewer h2 { font-size: 1.75rem; line-height: 1.8; } .viewer p { padding: 0 1.25rem; } .viewer .btn { margin: 1rem; min-width: 8rem; }
+.settings > div { display: grid; gap: 1rem; padding: 1rem 1.5rem 1.5rem; } .settings h2 { line-height: 1.8; }
+.settings label span { display: flex; justify-content: space-between; } .settings input { padding: 0; border: 0; background: none; accent-color: var(--night); }
+
+.found .what { max-width: 26rem; padding: .4rem 1rem; border: 2px solid #fff1c9; border-radius: 8px; background: rgb(10 24 30 / .8); color: #fff1c9; font: 400 .9375rem/1.6 "Bai Jamjuree", Loma, sans-serif; }
+.found .what strong { display: block; font: 700 1.0625rem/1.8 var(--hand); text-decoration: underline; text-underline-offset: 4px; }
+
+/* พลุแตก: one soft swell of light, never a strobe */
+.grand { position: fixed; inset: 0; z-index: 8; display: grid; place-content: center; justify-items: center; overflow: hidden; background: rgb(58 16 48 / .93); color: #fffdf8; text-align: center; pointer-events: none; animation: grand 2.2s both; }
+.grand .rays { position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax; background: repeating-conic-gradient(#e5472f 0 10deg, #3a1030 10deg 20deg, #f0883c 20deg 30deg, #3a1030 30deg 40deg); -webkit-mask: radial-gradient(#000 25%, transparent 62%); mask: radial-gradient(#000 25%, transparent 62%); animation: spin 2.2s linear both; }
+.grand .big { position: relative; width: min(17rem, 58vw); border: 8px solid #fffdf8; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 6px #ffd24a, 0 0 5rem 2rem #ffd24a; animation: slam .55s cubic-bezier(.2, 1.7, .4, 1) both; }
+.grand .big svg { display: block; width: 100%; }
+.grand strong { position: relative; margin-top: 1rem; font: 700 clamp(3rem, 14vw, 6.5rem)/1.6 var(--hand); color: #ffd24a; -webkit-text-stroke: 10px #3a1030; paint-order: stroke fill; animation: slam .5s .2s cubic-bezier(.2, 1.7, .4, 1) both; }
+.grand p { position: relative; font: 700 1.5rem/1.8 var(--hand); }
+.grand i { position: absolute; left: 50%; top: 45%; width: 1.1rem; height: 1.1rem; margin: -.55rem; border-radius: 50%; background: var(--c); transform: rotate(var(--a)); animation: spark 1.5s var(--t) cubic-bezier(.1, .7, .3, 1) both; }
+@keyframes grand { 0% { opacity: 0; } 10%, 82% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes spin { to { rotate: 40deg; } }
+@keyframes slam { from { scale: 0; rotate: -25deg; } }
+@keyframes spark { from { transform: rotate(var(--a)) translateX(0) scale(.3); opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) scale(1.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .grand .rays, .grand .big, .grand strong { animation: none; } .grand i { display: none; } }

@@ -6,7 +6,6 @@ const SEAT_RADIUS = 3.35;
 const TABLE_TOP = 1;
 const FURS = ['#a9b4c2', '#c58f62', '#ece3d6', '#6f6a86', '#d9b04f', '#8b5e54'];
 const HATS = ['#f27ba5', '#ffd24a', '#5cc7b0', '#f0683c', '#8fb7ff', '#c6e36b'];
-const TINTS = { peek: '#ffe08a', swap: '#a9e0d2', shortcut: '#c9d2f5', reverse: '#f9bfd3', recall: '#ffc7a1', boom: '#e5472f' };
 const DECK_SPOT = new THREE.Vector3(-0.75, TABLE_TOP, 0);
 const DISCARD_SPOT = new THREE.Vector3(0.75, TABLE_TOP, 0);
 const FLAT = -Math.PI / 2;
@@ -29,14 +28,22 @@ function canvasTexture(width, height, paint) {
   return texture;
 }
 
-function cardFace(id, drawing) {
-  return canvasTexture(256, 360, (c, texture) => {
-    c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 256, 360);
-    c.fillStyle = TINTS[id]; c.fillRect(16, 16, 224, 328);
+function cardFace([name, , picture]) {
+  return canvasTexture(512, 720, (c, texture) => {
     const image = new Image();
-    image.onload = () => { c.drawImage(image, 38, 90, 180, 180); texture.needsUpdate = true; };
-    const color = id === 'boom' ? '#fff3c4' : '#143c46';
-    image.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 48 48" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${drawing}</svg>`)}`;
+    const draw = () => {
+      c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 512, 720);
+      c.fillStyle = '#143c46'; c.fillRect(28, 28, 456, 664);
+      if (image.complete) c.drawImage(image, 28, 28, 456, 489);
+      c.fillStyle = '#fffaf0'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      let size = 80;
+      do c.font = `700 ${size -= 4}px Mali, sans-serif`; while (c.measureText(name).width > 420);
+      c.fillText(name, 256, 608);
+      texture.needsUpdate = true;
+    };
+    image.onload = draw;
+    image.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="456" height="489" viewBox="0 0 224 240">${picture}</svg>`)}`;
+    document.fonts.load('700 40px Mali', name).then(draw, () => {});
   });
 }
 
@@ -104,7 +111,7 @@ function makeRat(index) {
   return rat;
 }
 
-// ร่มกันพลุ: eight panels in two colours, held beside the rat until it is needed.
+// ร่มกันพลุ is a card in the hand; this umbrella only appears when it is used.
 function makeUmbrella(color) {
   const umbrella = new THREE.Group();
   for (let i = 0; i < 8; i++) {
@@ -115,7 +122,7 @@ function makeUmbrella(color) {
   return umbrella;
 }
 
-export function createScene(drawings, names) {
+export function createScene(cards, viewCard) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const el = document.createElement('div');
@@ -201,7 +208,7 @@ export function createScene(drawings, names) {
   // Cards
   const back = mat('#ffffff', { map: cardBack() });
   const edge = mat('#fffaf0');
-  const faces = Object.fromEntries(Object.entries(drawings).map(([id, d]) => [id, mat('#ffffff', { map: cardFace(id, d) })]));
+  const faces = Object.fromEntries(Object.entries(cards).map(([id, card]) => [id, mat('#ffffff', { map: cardFace(card) })]));
   const cardShape = new THREE.BoxGeometry(0.72, 1.01, 0.025);
   // Lying flat, side 4 of the box faces up.
   const makeCard = (id) => new THREE.Mesh(cardShape, [edge, edge, edge, edge, id ? faces[id] : back, back]);
@@ -293,7 +300,7 @@ export function createScene(drawings, names) {
   closeUp.lookAt(DECK_SPOT.x, TABLE_TOP + 0.5, 0);
   let focus = 0; // 0 = normal view, 1 = fully moved in
   let show = null;
-  function lookAtCards(cards) {
+  function lookAtCards(ids) {
     endShow(true);
     const mine = { cards: [], timer: 0 };
     show = mine;
@@ -306,11 +313,12 @@ export function createScene(drawings, names) {
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(closeUp.quaternion);
       const size = Math.min(0.95, camera.aspect * 0.95);
       const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(FLAT, 0, 0));
-      cards.forEach((id, i) => {
+      ids.forEach((id, i) => {
         const card = makeCard(id);
         const spin = new THREE.Quaternion();
-        const to = ahead.clone().addScaledVector(right, (i - (cards.length - 1) / 2) * 0.82 * size).addScaledVector(up, 0.12);
+        const to = ahead.clone().addScaledVector(right, (i - (ids.length - 1) / 2) * 0.82 * size).addScaledVector(up, 0.12);
         const from = DECK_SPOT.clone().setY(TABLE_TOP + deck.count * 0.026);
+        card.userData.id = id;
         mine.cards.push(card);
         card.scale.setScalar(0.001);
         scene.add(card);
@@ -322,9 +330,14 @@ export function createScene(drawings, names) {
           card.quaternion.slerpQuaternions(flat, closeUp.quaternion, s).multiply(spin);
         }, null, i * 0.3);
       });
-      note.replaceChildren(...cards.map((id, i) => {
-        const line = document.createElement('p');
-        line.textContent = `${i ? 'ใบที่ 2' : 'ใบบนสุด'}: ${names[id]}`;
+      note.replaceChildren(...ids.map((id, i) => {
+        const line = document.createElement('button');
+        line.type = 'button';
+        line.className = 'what';
+        const name = document.createElement('strong');
+        name.textContent = `${i ? 'ใบที่ 2' : 'ใบบนสุด'}: ${cards[id][0]}`;
+        line.append(name, cards[id][1]);
+        line.addEventListener('click', () => inspect(id));
         return line;
       }));
       const close = document.createElement('button');
@@ -335,8 +348,13 @@ export function createScene(drawings, names) {
       note.append(close);
       note.hidden = false;
       close.focus({ preventScroll: true });
-      mine.timer = setTimeout(() => { if (show === mine) endShow(false); }, 6000);
+      mine.timer = setTimeout(() => { if (show === mine) endShow(false); }, 10000);
     }, 0.25);
+  }
+  // Reading a card stops the torch from going out by itself
+  function inspect(id) {
+    clearTimeout(show?.timer);
+    viewCard(id);
   }
   function endShow(now) {
     if (!show) return;
@@ -388,25 +406,25 @@ export function createScene(drawings, names) {
   };
 
   function restUmbrella(umbrella) {
-    umbrella.position.set(0.62, 0.55, 0.1);
-    umbrella.rotation.set(0, 0, -0.3);
-    umbrella.scale.setScalar(1);
+    umbrella.position.set(0, 1.2, 0.1);
+    umbrella.rotation.set(0, 0, 0);
+    umbrella.scale.setScalar(0.01);
+    umbrella.visible = false;
   }
   // Swings overhead, takes the blast, then blows away.
   function openUmbrella(id, delay) {
     const { umbrella, index } = seats.get(id);
-    umbrella.visible = true;
+    fly('shield', above(id, 1.4), above(id, 2.6), delay, () => { umbrella.visible = true; });
     animate(0.45, (t) => {
-      umbrella.position.set(0.62 * (1 - t), 0.55 + t * 1.1, 0.1);
-      umbrella.rotation.z = -0.3 * (1 - t);
-      umbrella.scale.setScalar(1 + t * 0.7);
+      umbrella.position.y = 1.2 + t * 0.45;
+      umbrella.scale.setScalar(0.01 + t * 1.69);
     }, () => {
       if (!calm.matches && !document.hidden) burst(above(id, 3.1), HATS[index]);
       animate(0.9, (t) => {
         umbrella.position.y = 1.65 + t * t * 5;
         umbrella.rotation.set(t * 3, t * 9, 0);
-      }, () => { umbrella.visible = false; });
-    }, delay);
+      }, () => { restUmbrella(umbrella); });
+    }, delay + 0.6);
   }
 
   function leaveHat(seat) {
@@ -425,7 +443,13 @@ export function createScene(drawings, names) {
       seat.hat.position.y = 1.9 - (1.9 - 0.57) * Math.min(1, t * t * 3);
     }, () => {
       leaveHat(seat);
-      if (!calm.matches && !document.hidden) burst(above(id, 5), HATS[seat.index]);
+      if (!calm.matches && !document.hidden) {
+        for (let k = 0; k < 7; k++) {
+          animate(0.01, () => {}, () => burst(
+            above(id, 5).add(new THREE.Vector3(Math.sin(k * 2.4) * k * 0.55, Math.cos(k * 1.7) * 1.1, 0)), HATS[(seat.index + k) % 6],
+          ), k * 0.17);
+        }
+      }
     }, delay);
   }
 
@@ -443,7 +467,6 @@ export function createScene(drawings, names) {
       // First look at this game: show how things stand, without replaying it.
       for (const p of next.players) {
         const seat = seats.get(p.id);
-        seat.umbrella.visible = p.shield;
         if (!p.alive) leaveHat(seat);
       }
     } else {
@@ -462,10 +485,10 @@ export function createScene(drawings, names) {
           fly('boom', DECK_SPOT, above(e.player, 1.4), delay);
         } else if (e.type === 'shield') {
           openUmbrella(e.player, delay);
-          fly('boom', above(e.player, 1.6), DECK_SPOT, delay + 0.45, shuffleDeck);
+          fly('boom', above(e.player, 1.6), DECK_SPOT, delay + 1.05, shuffleDeck);
         } else if (e.type === 'out') {
           fly('boom', DECK_SPOT, above(e.player, 1.4), delay);
-          launch(e.player, delay + 0.6);
+          launch(e.player, delay + 2.4);
         }
         delay += 0.35;
       }
@@ -492,6 +515,16 @@ export function createScene(drawings, names) {
   });
   renderer.domElement.addEventListener('pointermove', (e) => {
     if (grab) look = THREE.MathUtils.clamp(grab.look - (e.clientX - grab.x) * 0.005, -0.6, 0.6);
+  });
+  const aim = new THREE.Raycaster();
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!grab || Math.abs(e.clientX - grab.x) > 6) return;
+    const area = el.getBoundingClientRect();
+    aim.setFromCamera(new THREE.Vector2(((e.clientX - area.left) / area.width) * 2 - 1, 1 - ((e.clientY - area.top) / area.height) * 2), camera);
+    const [hit] = aim.intersectObjects(show ? show.cards : discard.children.slice(-1));
+    if (!hit) return;
+    if (show) inspect(hit.object.userData.id);
+    else if (game.discardTop) viewCard(game.discardTop);
   });
   for (const type of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(type, () => { grab = null; });
 

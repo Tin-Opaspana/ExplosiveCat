@@ -1,5 +1,5 @@
-// Every sound is generated here with Web Audio; there are no audio files.
-// The voice is the device's own Thai text-to-speech, when it has one.
+// Every sound is generated here with Web Audio; there are no effect files.
+// Card callouts are the exception: see callout() below.
 const KEY = 'nuu-phlu-taek-muted';
 let context = null;
 let out = null;
@@ -118,24 +118,67 @@ if (canSpeak) {
   findVoice();
   speechSynthesis.addEventListener?.('voiceschanged', findVoice);
 }
-export function speak(text, delay = 0) {
-  if (canSpeak) setTimeout(say, delay * 1000, text);
+// Card callouts: the device's voice says only the names, which players type
+// themselves. The rest is a recorded clip in /voice, one per card.
+const clips = new Map();
+function clip(id) {
+  if (!clips.has(id)) {
+    clips.set(id, fetch(`/voice/${id}.mp3`)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(res.status))))
+      .then((data) => context.decodeAudioData(data))
+      .catch(() => { clips.delete(id); return null; }));
+  }
+  return clips.get(id);
 }
-function say(text) {
-  if (muted || !voice) return;
-  // When moves come faster than speech, drop the backlog and say the newest.
-  if (speechSynthesis.pending) speechSynthesis.cancel();
-  const line = new SpeechSynthesisUtterance(text);
+
+let current = 0; // a newer callout replaces the one being spoken
+let playing = null;
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+function sayName(name) {
+  if (!canSpeak || !voice || !name) return Promise.resolve();
+  const line = new SpeechSynthesisUtterance(name);
   line.voice = voice;
   line.lang = voice.lang;
-  line.rate = 1;
+  const done = new Promise((resolve) => { line.onend = resolve; line.onerror = resolve; });
   speechSynthesis.speak(line);
+  return Promise.race([done, wait(2500)]); // some browsers never report the end
+}
+async function playClip(id) {
+  const buffer = await clip(id);
+  if (!buffer) return null;
+  return () => new Promise((resolve) => {
+    playing = context.createBufferSource();
+    playing.buffer = buffer;
+    const gain = context.createGain();
+    gain.gain.value = 1.7;
+    playing.connect(gain).connect(out);
+    playing.onended = resolve;
+    playing.start();
+  });
+}
+
+export async function callout(name, id, target, delay = 0) {
+  if (muted || context?.state !== 'running') return;
+  const mine = ++current;
+  const stale = () => muted || mine !== current;
+  const [start] = await Promise.all([playClip(id), wait(delay * 1000)]);
+  if (stale()) return;
+  hush();
+  await sayName(name);
+  if (stale() || !start) return;
+  await start();
+  if (target && !stale()) await sayName(target);
+}
+function hush() {
+  if (canSpeak) speechSynthesis.cancel();
+  try { playing?.stop(); } catch { /* already finished */ }
 }
 
 export const isMuted = () => muted;
 export function toggleMute() {
   muted = !muted;
   if (out) out.gain.value = muted ? 0 : 0.5;
-  if (muted && canSpeak) speechSynthesis.cancel();
+  if (muted) hush();
   try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch { /* no storage */ }
 }

@@ -376,7 +376,7 @@ function table() {
       h('div', { class: 'status' }, h('h2', {}, title), h('p', {}, hint), clock, buttons),
       h('div', { class: 'pile' }, discardText)),
     h('p', { class: 'way' }, way), seen,
-    hand && h('h2', {}, `ไพ่ในมือ ${game.hand.length} ใบ`), hand, log, tools);
+    hand && h('h2', {}, `ไพ่ในมือ ${game.hand.length + (hasShield ? 1 : 0)} ใบ`), hand, log, tools);
 }
 
 // One sound per move, plus a voice that reads out who used which card on whom.

@@ -13,7 +13,7 @@ try { muted = localStorage.getItem(KEY) === '1'; } catch { /* no storage */ }
 
 // Each slider goes from 0 to 1. FULL is the real gain when a slider is at the top.
 const VOLUME_KEY = 'nuu-phlu-taek-volumes';
-const FULL = { music: 0.5, fx: 0.625, voice: 0.55 };
+const FULL = { music: 1.4, fx: 0.625, voice: 0.55 };
 const volumes = { music: 0.5, fx: 0.8, voice: 0.9 };
 try {
   const saved = JSON.parse(localStorage.getItem(VOLUME_KEY)) ?? {};

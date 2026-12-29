@@ -20,29 +20,29 @@ test('deck sizes follow RULES.md for 2-6 players', () => {
     const game = g.createGame(ids(n));
     const all = [...game.deck, ...game.players.flatMap((p) => p.hand)];
     assert.equal(all.length, (n === 2 ? 34 : 42) + n - 1);
-    assert.equal(count(game.deck, 'dark'), n - 1);
+    assert.equal(count(game.deck, 'boom'), n - 1);
     assert.equal(count(all, 'reverse'), n === 2 ? 0 : 8);
-    assert.ok(game.players.every((p) => p.hand.length === 3 && !p.hand.includes('dark')));
+    assert.ok(game.players.every((p) => p.hand.length === 3 && !p.hand.includes('boom')));
   }
   assert.throws(() => g.createGame(ids(1)), code('player_count'));
   assert.throws(() => g.createGame(ids(7)), code('player_count'));
 });
 
 test('peek shows two cards and allows one more card, but not a second peek', () => {
-  const game = setup({ hands: [['peek', 'peek', 'swap']], deck: ['dark', 'recall', 'swap'] });
+  const game = setup({ hands: [['peek', 'peek', 'swap']], deck: ['boom', 'recall', 'swap'] });
   g.play(game, 'p1', 'peek');
-  assert.deepEqual(g.viewFor(game, 'p1').peeked, ['dark', 'recall']);
+  assert.deepEqual(g.viewFor(game, 'p1').peeked, ['boom', 'recall']);
   assert.equal(g.viewFor(game, 'p2').peeked, null);
   assert.throws(() => g.play(game, 'p1', 'peek'), code('second_peek'));
   g.play(game, 'p1', 'swap');
   assert.throws(() => g.play(game, 'p1', 'peek'), code('wrong_phase'));
   g.draw(game, 'p1');
   assert.deepEqual(game.players[0].hand, ['peek', 'recall']);
-  assert.equal(game.deck[0], 'dark');
+  assert.equal(game.deck[0], 'boom');
 });
 
 test('shortcut draws from the bottom for this turn only', () => {
-  const game = setup({ hands: [['shortcut']], deck: ['dark', 'swap', 'peek'] });
+  const game = setup({ hands: [['shortcut']], deck: ['boom', 'swap', 'peek'] });
   g.play(game, 'p1', 'shortcut');
   g.draw(game, 'p1');
   assert.deepEqual(game.players[0].hand, ['peek']);
@@ -75,8 +75,8 @@ test('a bad target costs nothing', () => {
   assert.deepEqual(game.players[0].hand, ['recall']);
 });
 
-test('drawing dark knocks out, skips the seat, and the last player wins', () => {
-  const game = setup({ hands: [['swap']], deck: ['dark', 'peek', 'peek', 'dark'] });
+test('drawing boom knocks out, skips the seat, and the last player wins', () => {
+  const game = setup({ hands: [['swap']], deck: ['boom', 'peek', 'peek', 'boom'] });
   g.pass(game, 'p1');
   g.draw(game, 'p1');
   assert.equal(game.players[0].alive, false);
@@ -100,13 +100,13 @@ test('wrong player and wrong phase are refused', () => {
   const game = setup({ hands: [['swap'], ['swap']], deck: ['swap', 'swap'] });
   assert.throws(() => g.play(game, 'p2', 'swap'), code('not_your_turn'));
   assert.throws(() => g.draw(game, 'p1'), code('wrong_phase'));
-  assert.throws(() => g.play(game, 'p1', 'dark'), code('no_card'));
+  assert.throws(() => g.play(game, 'p1', 'boom'), code('no_card'));
 });
 
 test('views never reveal other hands or the deck', () => {
-  const game = setup({ hands: [['swap'], ['recall', 'recall']], deck: ['dark', 'shortcut'] });
+  const game = setup({ hands: [['swap'], ['recall', 'recall']], deck: ['boom', 'shortcut'] });
   const text = JSON.stringify(g.viewFor(game, 'p1'));
-  assert.ok(!text.includes('recall') && !text.includes('shortcut') && !text.includes('"dark"'));
+  assert.ok(!text.includes('recall') && !text.includes('shortcut') && !text.includes('"boom"'));
   assert.equal(g.viewFor(game, 'p1').players[1].handCount, 2);
 });
 

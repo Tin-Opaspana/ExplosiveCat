@@ -100,3 +100,13 @@ test('the room closes after everyone is gone, but not if one returns', async (t)
   await new Promise((r) => setTimeout(r, 250));
   assert.equal(server.lobby.rooms.size, 0);
 });
+
+test('pages are compressed only for clients that accept it', async (t) => {
+  const server = await startServer({ port: 0 });
+  t.after(() => server.stop());
+  for (const [accept, expected] of [['gzip', 'gzip'], ['identity', null], ['gzip;q=0', null]]) {
+    const res = await fetch(`http://localhost:${server.port}/`, { headers: { 'accept-encoding': accept } });
+    assert.equal(res.headers.get('content-encoding'), expected);
+    assert.match(await res.text(), /<!doctype html>/);
+  }
+});

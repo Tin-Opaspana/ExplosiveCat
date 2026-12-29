@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import WebSocket from 'ws';
+import { startServer } from '../server/index.js';
+
+async function connect(port) {
+  const ws = new WebSocket(`ws://localhost:${port}/ws`);
+  const inbox = [];
+  let wake = () => {};
+  ws.on('message', (d) => { inbox.push(JSON.parse(d)); wake(); });
+  await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
+  return {
+    ws,
+    send: (m) => ws.send(typeof m === 'string' ? m : JSON.stringify(m)),
+    async next(match) {
+      const end = Date.now() + 3000;
+      for (;;) {
+        const i = inbox.findIndex(match);
+        if (i >= 0) return inbox.splice(0, i + 1).at(-1);
+        assert.ok(Date.now() < end, 'timed out waiting for a message');
+        await new Promise((r) => { wake = r; setTimeout(r, 50); });
+      }
+    },
+  };
+}
+const type = (t) => (m) => m.type === t;
+
+async function table(t, options) {
+  const server = await startServer({ port: 0, ...options });
+  t.after(() => server.stop());
+  const a = await connect(server.port);
+  a.send({ type: 'create', name: 'เอ' });
+  a.seat = await a.next(type('joined'));
+  const b = await connect(server.port);
+  b.send({ type: 'join', room: a.seat.room.toLowerCase(), name: 'บี' });
+  b.seat = await b.next(type('joined'));
+  return { server, a, b };
+}
+
+test('create, join, start and take a turn', async (t) => {
+  const { a, b } = await table(t);
+  b.send({ type: 'start' });
+  assert.equal((await b.next(type('error'))).code, 'not_host');
+  a.send({ type: 'start' });
+  const state = await a.next((m) => m.type === 'state' && m.game);
+  await b.next((m) => m.type === 'state' && m.game);
+  assert.equal(state.game.hand.length, 3);
+  const [now, other] = state.game.turn === a.seat.you ? [a, b] : [b, a];
+  other.send({ type: 'pass' });
+  assert.equal((await other.next(type('error'))).code, 'not_your_turn');
+  now.send({ type: 'pass' });
+  assert.equal((await other.next(type('state'))).game.phase, 'draw');
+});
+
+test('bad messages get an error and do not crash the server', async (t) => {
+  const { a } = await table(t);
+  for (const bad of ['nope', 'null', '[]', '{"type":"__proto__"}']) {
+    a.send(bad);
+    assert.equal((await a.next(type('error'))).code, 'bad_message');
+  }
+  a.send({ type: 'draw' });
+  assert.equal((await a.next(type('error'))).code, 'not_started');
+});
+
+test('a player can reconnect to the same seat and hand', async (t) => {
+  const { server, a, b } = await table(t);
+  a.send({ type: 'start' });
+  const before = await b.next((m) => m.type === 'state' && m.game);
+  b.ws.close();
+  await a.next((m) => m.type === 'state' && m.players.some((p) => !p.connected));
+  const again = await connect(server.port);
+  again.send({ type: 'rejoin', room: b.seat.room, token: 'wrong' });
+  assert.equal((await again.next(type('error'))).code, 'bad_token');
+  again.send({ type: 'rejoin', room: b.seat.room, token: b.seat.token });
+  const after = await again.next(type('state'));
+  assert.equal(after.you, b.seat.you);
+  assert.deepEqual(after.game.hand, before.game.hand);
+});
+
+test('timeouts play the whole game to a winner', async (t) => {
+  const { a } = await table(t, { turnMs: 5 });
+  a.send({ type: 'start' });
+  const end = await a.next((m) => m.type === 'state' && m.game?.phase === 'over');
+  assert.equal(end.game.winners.length, 1);
+});
+
+test('the room closes after everyone is gone, but not if one returns', async (t) => {
+  const { server, a, b } = await table(t, { abandonMs: 150 });
+  a.send({ type: 'start' });
+  await b.next((m) => m.type === 'state' && m.game);
+  a.ws.close();
+  b.ws.close();
+  await new Promise((r) => setTimeout(r, 60));
+  const back = await connect(server.port);
+  back.send({ type: 'rejoin', room: a.seat.room, token: a.seat.token });
+  await back.next(type('joined'));
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(server.lobby.rooms.size, 1);
+  back.ws.close();
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal(server.lobby.rooms.size, 0);
+});

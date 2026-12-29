@@ -132,11 +132,11 @@ guide.addEventListener('click', (e) => { if (e.target === guide) guide.close(); 
   const list = (tag, ...items) => h(tag, {}, items.map((text) => h('li', {}, text)));
   guide.append(h('div', {},
     h('h2', {}, 'วิธีเล่นหนูพลุแตก'),
-    h('p', {}, 'เป็นหนูตัวสุดท้ายที่ยังนั่งอยู่บนเก้าอี้ ทุกตัวเริ่มด้วยไพ่ 4 ใบ: ไพ่สุ่ม 3 ใบที่ไม่มีพลุแตกแน่นอน และการ์ดร่มกันพลุ 1 ใบ'),
+    h('p', {}, 'เป็นหนูตัวสุดท้ายที่ยังนั่งอยู่บนเก้าอี้ ทุกตัวเริ่มด้วยไพ่ 4 ใบ: ไพ่สุ่ม 3 ใบที่ไม่มีพลุแตกแน่นอน และการ์ดร่มกันพลุ 1 ใบ ในกองจั่วมีร่มซ่อนอยู่อีกเท่าจำนวนผู้เล่น'),
     h('h3', {}, 'ตาของคุณ'),
     list('ol', 'ลงไพ่ 1 ใบ หรือกดข้ามไปจั่ว', 'จั่วไพ่ 1 ใบ แล้วตาถัดไปเริ่มทันที'),
     h('h3', {}, 'ถ้าจั่วโดนพลุแตก'),
-    list('ul', 'ยังมีร่ม: กดใช้ร่มกันพลุเพื่อรอด พลุกลับเข้ากองแล้วสับใหม่ทั้งกอง ใช้ได้ครั้งเดียวต่อเกม',
+    list('ul', 'ยังมีร่ม: กดใช้ร่มกันพลุเพื่อรอด พลุกลับเข้ากองแล้วสับใหม่ทั้งกอง ร่ม 1 ใบใช้ได้ครั้งเดียว จั่วได้เพิ่มก็เก็บสะสมไว้ได้',
       'ไม่มีร่มแล้ว: ลอยขึ้นฟ้าและตกรอบ'),
     h('h3', {}, 'ไพ่แต่ละแบบ'),
     h('dl', {}, Object.entries(CARDS).map(([id, [name, does]]) => h('div', {}, picture(id), h('dt', {}, name), h('dd', {}, does)))),
@@ -268,7 +268,7 @@ function table() {
   const { game, you } = state;
   const mine = game.turn === you;
   const choosing = mine && game.phase === 'play' && NEEDS_TARGET.includes(selected);
-  const hasShield = game.players.find((p) => p.id === you)?.shield;
+  const umbrellas = game.players.find((p) => p.id === you)?.shield ?? 0;
   const usable = (c) => mine && game.phase === 'play' && c !== 'shield' && !(c === 'peek' && !game.canPeek);
   const over = game.phase === 'over';
   const alive = game.players.find((p) => p.id === you)?.alive;
@@ -282,7 +282,7 @@ function table() {
       onclick: pick ? () => playSelected(p.id) : undefined,
     },
     h('span', { class: 'name' }, nameOf(p.id)),
-    h('small', {}, !p.alive ? 'ลอยไปแล้ว' : `${p.handCount + (p.shield ? 1 : 0)} ใบ${p.shield ? ' มีร่ม' : ''}${p.owes ? ` ต้องจั่ว ${p.owes}` : ''}${info && !info.connected ? ' (หลุด)' : ''}`));
+    h('small', {}, !p.alive ? 'ลอยไปแล้ว' : `${p.handCount + p.shield} ใบ${p.shield ? ` ร่ม ${p.shield}` : ''}${p.owes ? ` ต้องจั่ว ${p.owes}` : ''}${info && !info.connected ? ' (หลุด)' : ''}`));
   });
   const way = game.direction === 1 ? 'เดินตาตามเข็มนาฬิกา' : 'เดินตาทวนเข็มนาฬิกา';
   const deckText = [h('span', { class: 'name' }, `กองจั่ว ${game.deckCount}`), h('small', {}, `พลุแตก ${game.boomLeft}`)];
@@ -324,7 +324,7 @@ function table() {
     button('shield', 'ใช้ร่มกันพลุ', () => send({ type: 'shield' }), { class: 'btn main' }),
   ] : mine ? [button('draw', game.drawsLeft > 1 ? `จั่วไพ่ (เหลือ ${game.drawsLeft})` : 'จั่วไพ่', () => send({ type: 'draw' }), { class: 'btn main' })] : [];
 
-  const hand = alive && !over && h('div', { class: 'hand' }, [...game.hand, ...(hasShield ? ['shield'] : [])].map((c, i) => h('button', {
+  const hand = alive && !over && h('div', { class: 'hand' }, [...game.hand, ...Array(umbrellas).fill('shield')].map((c, i) => h('button', {
     type: 'button', class: `card c-${c}${usable(c) ? '' : ' off'}`, 'data-key': `c-${i}`,
     'aria-pressed': String(selected === c && game.hand.indexOf(c) === i),
     onclick: () => {
@@ -377,7 +377,7 @@ function table() {
       h('div', { class: 'status' }, h('h2', {}, title), h('p', {}, hint), clock, buttons),
       h('div', { class: 'pile' }, discardText)),
     h('p', { class: 'way' }, way), seen,
-    hand && h('h2', {}, `ไพ่ในมือ ${game.hand.length + (hasShield ? 1 : 0)} ใบ`), hand, log, tools);
+    hand && h('h2', {}, `ไพ่ในมือ ${game.hand.length + umbrellas} ใบ`), hand, log, tools);
 }
 
 // One sound per move, plus a voice that reads out who used which card on whom.
@@ -407,6 +407,7 @@ function announce(old, next) {
     else if (e.type === 'win') play('win', delay + 4);
     else {
       play('draw', delay);
+      if (e.card === 'shield') play('find', delay + 0.4);
       if (e.type === 'boom') {
         play('boom', delay + 0.5);
         setTimeout(grandBoom, (delay + 0.5) * 1000, called(e.player), true);
@@ -421,6 +422,7 @@ function announce(old, next) {
 function describe(e) {
   if (e.type === 'win') return `${e.players.map(nameOf).join(' และ ')} ชนะ`;
   const who = nameOf(e.player);
+  if (e.type === 'draw' && e.card) return `${who} จั่วได้${cardName(e.card)}`;
   if (e.type === 'draw') return `${who} จั่วไพ่อย่างปลอดภัย`;
   if (e.type === 'find') return `${who} ไม่มีไพ่ในมือ เก็บ${cardName(e.card)}จากกองทิ้ง`;
   if (e.type === 'boom') return `${who} จั่วโดนพลุแตก แต่ยังมีร่ม`;

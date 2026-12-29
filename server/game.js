@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 
 export const COMMANDS = { peek: 10, swap: 8, shortcut: 8, reverse: 8, recall: 8, cheese: 3, gulp: 4 };
 export const BOOM = 'boom';
+export const SHIELD = 'shield';
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 const HAND_SIZE = 3;
@@ -34,9 +35,9 @@ export function createGame(playerIds, rand = randomInt) {
   const commands = Object.entries(COMMANDS)
     .flatMap(([card, count]) => Array(count).fill(card));
   shuffle(commands, rand);
-  const players = playerIds.map((id) => ({ id, hand: commands.splice(0, HAND_SIZE), alive: true, shield: true, owes: 0 }));
+  const players = playerIds.map((id) => ({ id, hand: commands.splice(0, HAND_SIZE), alive: true, shield: 1, owes: 0 }));
   // deck[0] is the top card.
-  const deck = shuffle([...commands, ...Array(n - 1).fill(BOOM)], rand);
+  const deck = shuffle([...commands, ...Array(n - 1).fill(BOOM), ...Array(n).fill(SHIELD)], rand);
   const game = {
     players, deck, rand,
     discard: [],
@@ -154,8 +155,13 @@ export function draw(game, id) {
       return;
     }
   } else {
-    me.hand.push(card);
-    game.log.push({ type: 'draw', player: id });
+    const entry = { type: 'draw', player: id };
+    if (card === SHIELD) {
+      // Umbrellas are counted apart from the hand, so no card can knock them away.
+      me.shield++;
+      entry.card = SHIELD;
+    } else me.hand.push(card);
+    game.log.push(entry);
     if (--game.drawsLeft > 0) return;
   }
   nextTurn(game);
@@ -164,7 +170,7 @@ export function draw(game, id) {
 // Use ร่มกันพลุ: the firework goes back and the whole deck is shuffled.
 export function shield(game, id) {
   requireTurn(game, id, 'boom');
-  currentPlayer(game).shield = false;
+  currentPlayer(game).shield--;
   game.deck.push(BOOM);
   shuffle(game.deck, game.rand);
   game.log.push({ type: 'shield', player: id });

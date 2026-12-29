@@ -111,8 +111,15 @@ export function play(game, id, card, targetId) {
     game.spin = true;
   } else if (card === 'recall') {
     entry.lost = null;
-    if (target.hand.length) {
-      [entry.lost] = target.hand.splice(game.rand(target.hand.length), 1);
+    const held = target.hand.length + target.shield;
+    if (held) {
+      // Umbrellas are as likely to fall as any other card.
+      const i = game.rand(held);
+      if (i < target.hand.length) [entry.lost] = target.hand.splice(i, 1);
+      else {
+        target.shield--;
+        entry.lost = SHIELD;
+      }
       game.discard.push(entry.lost);
     }
   }

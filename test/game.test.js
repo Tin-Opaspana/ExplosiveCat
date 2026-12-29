@@ -247,3 +247,17 @@ test('umbrellas drawn from the deck add up, and only their owner knows', () => {
   assert.equal(game.players[0].shield, 1);
   assert.equal(count(game.deck, 'boom'), 2);
 });
+
+test('the tray can knock away an umbrella as easily as any other card', () => {
+  const game = setup({ hands: [['recall', 'recall'], ['peek']], deck: ['swap', 'swap', 'swap'], shields: true });
+  game.rand = (n) => n - 1; // the last card held: the umbrella
+  g.play(game, 'p1', 'recall', 'p2');
+  assert.equal(game.log.at(-1).lost, 'shield');
+  assert.equal(game.players[1].shield, 0);
+  assert.deepEqual(game.players[1].hand, ['peek']);
+  assert.equal(game.discard.at(-1), 'shield');
+
+  const only = setup({ hands: [['recall'], []], deck: ['swap'], shields: true });
+  g.play(only, 'p1', 'recall', 'p2');
+  assert.equal(only.log.at(-1).lost, 'shield');
+});

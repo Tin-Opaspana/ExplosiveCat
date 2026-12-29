@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as g from '../server/game.js';
+
+const ids = (n) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
+const count = (cards, card) => cards.filter((c) => c === card).length;
+
+// A small fixed position. Player 1 to move.
+function setup({ n = 3, hands = [], deck }) {
+  const game = g.createGame(ids(n));
+  game.turn = 0;
+  game.players.forEach((p, i) => { p.hand = [...(hands[i] ?? [])]; });
+  game.deck = [...deck];
+  return game;
+}
+const code = (c) => (e) => e.code === c;
+
+test('deck sizes follow RULES.md for 2-6 players', () => {
+  for (let n = 2; n <= 6; n++) {
+    const game = g.createGame(ids(n));
+    const all = [...game.deck, ...game.players.flatMap((p) => p.hand)];
+    assert.equal(all.length, (n === 2 ? 34 : 42) + n - 1);
+    assert.equal(count(game.deck, 'dark'), n - 1);
+    assert.equal(count(all, 'reverse'), n === 2 ? 0 : 8);
+    assert.ok(game.players.every((p) => p.hand.length === 3 && !p.hand.includes('dark')));
+  }
+  assert.throws(() => g.createGame(ids(1)), code('player_count'));
+  assert.throws(() => g.createGame(ids(7)), code('player_count'));
+});
+
+test('peek shows two cards and allows one more card, but not a second peek', () => {
+  const game = setup({ hands: [['peek', 'peek', 'swap']], deck: ['dark', 'recall', 'swap'] });
+  g.play(game, 'p1', 'peek');
+  assert.deepEqual(g.viewFor(game, 'p1').peeked, ['dark', 'recall']);
+  assert.equal(g.viewFor(game, 'p2').peeked, null);
+  assert.throws(() => g.play(game, 'p1', 'peek'), code('second_peek'));
+  g.play(game, 'p1', 'swap');
+  assert.throws(() => g.play(game, 'p1', 'peek'), code('wrong_phase'));
+  g.draw(game, 'p1');
+  assert.deepEqual(game.players[0].hand, ['peek', 'recall']);
+  assert.equal(game.deck[0], 'dark');
+});
+
+test('shortcut draws from the bottom for this turn only', () => {
+  const game = setup({ hands: [['shortcut']], deck: ['dark', 'swap', 'peek'] });
+  g.play(game, 'p1', 'shortcut');
+  g.draw(game, 'p1');
+  assert.deepEqual(game.players[0].hand, ['peek']);
+  assert.equal(game.fromBottom, false);
+});
+
+test('reverse changes who goes next', () => {
+  const game = setup({ hands: [['reverse']], deck: ['swap', 'swap'] });
+  g.play(game, 'p1', 'reverse');
+  g.draw(game, 'p1');
+  assert.equal(g.currentPlayer(game).id, 'p3');
+});
+
+test('recall discards one card, and is spent on an empty hand', () => {
+  const game = setup({ hands: [['recall'], ['peek'], []], deck: ['swap', 'swap'] });
+  g.play(game, 'p1', 'recall', 'p2');
+  assert.deepEqual(game.discard, ['recall', 'peek']);
+  assert.equal(game.players[1].hand.length, 0);
+
+  const empty = setup({ hands: [['recall']], deck: ['swap'] });
+  g.play(empty, 'p1', 'recall', 'p2');
+  assert.deepEqual(empty.discard, ['recall']);
+});
+
+test('a bad target costs nothing', () => {
+  const game = setup({ hands: [['recall']], deck: ['swap'] });
+  for (const target of ['p1', 'nobody', undefined]) {
+    assert.throws(() => g.play(game, 'p1', 'recall', target), code('bad_target'));
+  }
+  assert.deepEqual(game.players[0].hand, ['recall']);
+});
+
+test('drawing dark knocks out, skips the seat, and the last player wins', () => {
+  const game = setup({ hands: [['swap']], deck: ['dark', 'peek', 'peek', 'dark'] });
+  g.pass(game, 'p1');
+  g.draw(game, 'p1');
+  assert.equal(game.players[0].alive, false);
+  assert.equal(game.players[0].hand.length, 0);
+  for (const id of ['p2', 'p3']) { g.pass(game, id); g.draw(game, id); }
+  assert.equal(g.currentPlayer(game).id, 'p2');
+  g.pass(game, 'p2');
+  g.draw(game, 'p2');
+  assert.deepEqual(game.winners, ['p3']);
+  assert.throws(() => g.draw(game, 'p3'), code('game_over'));
+});
+
+test('an empty deck gives a shared win to the smallest hands', () => {
+  const game = setup({ hands: [['peek'], ['peek'], ['peek', 'swap']], deck: [] });
+  g.pass(game, 'p1');
+  g.draw(game, 'p1');
+  assert.deepEqual(game.winners, ['p1', 'p2']);
+});
+
+test('wrong player and wrong phase are refused', () => {
+  const game = setup({ hands: [['swap'], ['swap']], deck: ['swap', 'swap'] });
+  assert.throws(() => g.play(game, 'p2', 'swap'), code('not_your_turn'));
+  assert.throws(() => g.draw(game, 'p1'), code('wrong_phase'));
+  assert.throws(() => g.play(game, 'p1', 'dark'), code('no_card'));
+});
+
+test('views never reveal other hands or the deck', () => {
+  const game = setup({ hands: [['swap'], ['recall', 'recall']], deck: ['dark', 'shortcut'] });
+  const text = JSON.stringify(g.viewFor(game, 'p1'));
+  assert.ok(!text.includes('recall') && !text.includes('shortcut') && !text.includes('"dark"'));
+  assert.equal(g.viewFor(game, 'p1').players[1].handCount, 2);
+});
+
+test('3000 random games always end with exactly one winner', () => {
+  const pick = (n) => Math.floor(Math.random() * n);
+  for (let i = 0; i < 3000; i++) {
+    const game = g.createGame(ids(2 + (i % 5)));
+    let steps = 0;
+    while (game.phase !== 'over') {
+      assert.ok(++steps < 500);
+      const me = g.currentPlayer(game);
+      const options = me.hand.filter((c) => !(c === 'peek' && game.peeked));
+      if (game.phase === 'play' && options.length && pick(2)) {
+        const others = game.players.filter((p) => p.alive && p !== me);
+        g.play(game, me.id, options[pick(options.length)], others[pick(others.length)].id);
+      } else g.timeout(game);
+    }
+    assert.equal(game.winners.length, 1);
+  }
+});

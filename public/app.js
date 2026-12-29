@@ -8,7 +8,8 @@ const app = document.getElementById('app');
 const toast = document.getElementById('toast');
 let menuOpen = false;
 let names = new Map(); // kept after someone leaves, so results still show who they were
-let revealAt = 0; // popups marked 'late' wait until this time, so the fireworks can finish
+let lockedUntil = 0; // while a scene plays, nobody can move and no popup covers it
+let unlockTimer;
 let scene = null; // the 3D table; stays null if this device cannot draw it
 let socket, state = null, seat = read(sessionStorage), selected = null, clockEnd = 0, retry = 0, toastTimer;
 
@@ -76,8 +77,9 @@ function receive(message) {
     if (state?.room !== message.room) names = new Map();
     for (const p of message.players) names.set(p.id, p.name);
     announce(state, message);
-    if (old && old.phase !== 'over' && message.game?.phase === 'over') revealAt = performance.now() + 5000;
-    if (old && old.phase !== 'boom' && message.game?.phase === 'boom') revealAt = performance.now() + 2600;
+    lockedUntil = performance.now() + (message.lockMs ?? 0);
+    clearTimeout(unlockTimer);
+    if (message.lockMs) unlockTimer = setTimeout(render, message.lockMs + 30);
     if (!message.game) menuOpen = false;
     state = message;
     clockEnd = performance.now() + (message.msLeft ?? 0);
@@ -132,7 +134,7 @@ guide.addEventListener('click', (e) => { if (e.target === guide) guide.close(); 
   const list = (tag, ...items) => h(tag, {}, items.map((text) => h('li', {}, text)));
   guide.append(h('div', {},
     h('h2', {}, 'วิธีเล่นหนูพลุแตก'),
-    h('p', {}, 'เป็นหนูตัวสุดท้ายที่ยังนั่งอยู่บนเก้าอี้ ทุกตัวเริ่มด้วยไพ่ 4 ใบ: ไพ่สุ่ม 3 ใบที่ไม่มีพลุแตกแน่นอน และการ์ดร่มกันพลุ 1 ใบ ในกองจั่วมีร่มซ่อนอยู่อีกเท่าจำนวนผู้เล่น'),
+    h('p', {}, 'เป็นหนูตัวสุดท้ายที่ยังนั่งอยู่บนเก้าอี้ ทุกตัวเริ่มด้วยไพ่ 4 ใบ: ไพ่สุ่ม 3 ใบที่ไม่มีพลุแตกแน่นอน และการ์ดร่มกันพลุ 1 ใบ ในกองจั่วมีร่มซ่อนอยู่อีกครึ่งหนึ่งของจำนวนผู้เล่น ปัดขึ้น'),
     h('h3', {}, 'ตาของคุณ'),
     list('ol', 'ลงไพ่ 1 ใบ หรือกดข้ามไปจั่ว', 'จั่วไพ่ 1 ใบ แล้วตาถัดไปเริ่มทันที'),
     h('h3', {}, 'ถ้าจั่วโดนพลุแตก'),
@@ -144,9 +146,11 @@ guide.addEventListener('click', (e) => { if (e.target === guide) guide.close(); 
     list('ul', 'หนูที่ต้องจั่ว 3 ใบ ลงไพ่ก่อนได้ตามปกติ ถ้าโดนพลุแตกแล้วรอดด้วยร่ม ไม่ต้องจั่วต่อ และโดนซ้ำก็ยังจั่วแค่ 3 ใบ',
       'ใช้ส่องไฟฉายได้ครั้งเดียวต่อตา ใบที่ลงต่อต้องเป็นไพ่แบบอื่น',
       'ไพ่ที่หล่นจากชนถาดหกจะหงายให้ทุกคนเห็น ถ้าชนหนูที่ไม่มีไพ่จะเสียไพ่เปล่า',
-      'การ์ดร่มกันพลุโดนชนถาดหกและปาชีสไม่ได้ ใช้ได้เฉพาะตอนจั่วโดนพลุแตก',
+      'การ์ดร่มกันพลุใช้ได้เฉพาะตอนจั่วโดนพลุแตก ชนถาดหกทำให้ร่มหล่นไม่ได้ แต่ปาชีสทำให้ร่มหล่นหมด',
+      'จั่วได้ร่มแล้วเห็นคนเดียว คนอื่นไม่รู้ว่าใครมีร่มกี่ใบ',
+      'ระหว่างฉากลอยขึ้นฟ้า กางร่ม ปาชีส และหนูจั่วการ์ด ทุกตัวต้องรอฉากจบก่อน',
       'แตะไพ่ใบไหนก็ได้เพื่อดูภาพใหญ่และความสามารถ',
-      'ถ้าเริ่มตาโดยไม่มีไพ่อื่นนอกจากร่ม จะได้ไพ่สุ่ม 1 ใบจากกองทิ้ง',
+      'ถ้าเริ่มตาโดยไม่มีไพ่อื่นนอกจากร่ม จะได้ไพ่สุ่ม 1 ใบจากกองทิ้ง ซึ่งอาจเป็นร่มที่หล่นไว้',
       'มีเวลาลงไพ่ 30 วินาที และจั่วอีก 30 วินาที ส่องไฟฉายไม่เพิ่มเวลา ถ้าหมดเวลาระบบจะทำให้เอง',
       'ถ้าหลุด ที่นั่งยังอยู่ กลับเข้ามาเล่นต่อได้'),
     h('p', { class: 'credit' }, 'เสียงพากย์ไพ่สร้างด้วย ElevenLabs'),
@@ -179,7 +183,7 @@ function openSettings() {
     return h('label', {}, h('span', {}, label, shown), input);
   };
   settings.replaceChildren(h('div', {}, h('h2', {}, 'ตั้งค่าเสียง'),
-    slider('music', 'เพลง'), slider('fx', 'เอฟเฟกต์', () => play('turn')), slider('voice', 'เสียงพากย์', () => callout('', 'swap')),
+    slider('music', 'เพลง'), slider('fx', 'เอฟเฟกต์', () => play('card')), slider('voice', 'เสียงพากย์', () => callout('shield')),
     button('mute', isMuted() ? 'เปิดเสียงทั้งหมด' : 'ปิดเสียงทั้งหมด', () => { toggleMute(); openSettings(); }),
     button('settings-close', 'เสร็จแล้ว', () => settings.close(), { class: 'btn main' })));
   if (!settings.open) settings.showModal();
@@ -259,16 +263,14 @@ function playSelected(target) {
 
 // Every choice in the 3D game opens in one of these small windows.
 function popup(title, look, ...content) {
-  const late = look.includes('late') // let the final launch play before the result covers it
-    && `animation-delay:${Math.max(0, (revealAt - performance.now()) / 1000)}s`;
-  return h('section', { class: `pop ${look}`, role: 'dialog', 'aria-label': title, style: late }, h('h2', {}, title), ...content);
+  return h('section', { class: `pop ${look}`, role: 'dialog', 'aria-label': title }, h('h2', {}, title), ...content);
 }
 
 function table() {
   const { game, you } = state;
-  const mine = game.turn === you;
+  const locked = performance.now() < lockedUntil;
+  const mine = game.turn === you && !locked;
   const choosing = mine && game.phase === 'play' && NEEDS_TARGET.includes(selected);
-  const umbrellas = game.players.find((p) => p.id === you)?.shield ?? 0;
   const usable = (c) => mine && game.phase === 'play' && c !== 'shield' && !(c === 'peek' && !game.canPeek);
   const over = game.phase === 'over';
   const alive = game.players.find((p) => p.id === you)?.alive;
@@ -282,7 +284,7 @@ function table() {
       onclick: pick ? () => playSelected(p.id) : undefined,
     },
     h('span', { class: 'name' }, nameOf(p.id)),
-    h('small', {}, !p.alive ? 'ลอยไปแล้ว' : `${p.handCount + p.shield} ใบ${p.shield ? ` ร่ม ${p.shield}` : ''}${p.owes ? ` ต้องจั่ว ${p.owes}` : ''}${info && !info.connected ? ' (หลุด)' : ''}`));
+    h('small', {}, !p.alive ? 'ลอยไปแล้ว' : `${p.handCount} ใบ${p.owes ? ` ต้องจั่ว ${p.owes}` : ''}${info && !info.connected ? ' (หลุด)' : ''}`));
   });
   const way = game.direction === 1 ? 'เดินตาตามเข็มนาฬิกา' : 'เดินตาทวนเข็มนาฬิกา';
   const deckText = [h('span', { class: 'name' }, `กองจั่ว ${game.deckCount}`), h('small', {}, `พลุแตก ${game.boomLeft}`)];
@@ -293,6 +295,9 @@ function table() {
   if (over) {
     title = game.winners.includes(you) ? 'คุณชนะ' : `${game.winners.map(nameOf).join(' และ ')} ชนะ`;
     hint = 'หนูตัวสุดท้ายที่ยังนั่งอยู่บนเก้าอี้';
+  } else if (locked) {
+    title = 'ดูฉากนี้ก่อน';
+    hint = 'เล่นต่อได้เมื่อฉากจบ';
   } else if (!mine) {
     title = `ตาของ ${nameOf(game.turn)}`;
     hint = alive ? { play: 'กำลังเลือกไพ่', draw: game.dizzy ? 'เวียนหัว ลงไพ่ไม่ได้' : 'กำลังจะจั่ว', boom: 'จั่วโดนพลุแตก กำลังกางร่ม' }[game.phase] : 'คุณลอยขึ้นฟ้าไปแล้ว ดูต่อได้';
@@ -312,7 +317,7 @@ function table() {
 
   const isHost = state.players.find((p) => p.host)?.id === you;
   const enough = state.players.filter((p) => p.connected).length >= 2;
-  const actions = over ? [
+  const actions = locked ? [] : over ? [
     isHost ? button('again', 'เล่นอีกครั้ง', () => send({ type: 'start' }), { class: 'btn main', disabled: !enough })
       : h('p', {}, 'รอหัวหน้าห้องเริ่มเกมใหม่'),
     button('leave', 'ออกจากห้อง', () => send({ type: 'leave' })),
@@ -324,7 +329,7 @@ function table() {
     button('shield', 'ใช้ร่มกันพลุ', () => send({ type: 'shield' }), { class: 'btn main' }),
   ] : mine ? [button('draw', game.drawsLeft > 1 ? `จั่วไพ่ (เหลือ ${game.drawsLeft})` : 'จั่วไพ่', () => send({ type: 'draw' }), { class: 'btn main' })] : [];
 
-  const hand = alive && !over && h('div', { class: 'hand' }, [...game.hand, ...Array(umbrellas).fill('shield')].map((c, i) => h('button', {
+  const hand = alive && !over && h('div', { class: 'hand' }, [...game.hand, ...Array(game.shields).fill('shield')].map((c, i) => h('button', {
     type: 'button', class: `card c-${c}${usable(c) ? '' : ' off'}`, 'data-key': `c-${i}`,
     'aria-pressed': String(selected === c && game.hand.indexOf(c) === i),
     onclick: () => {
@@ -358,8 +363,8 @@ function table() {
       button('menu', 'เมนู', () => { menuOpen = !menuOpen; render(); }, { class: 'btn menu', 'aria-expanded': String(menuOpen) }),
       menuOpen && popup('เมนู', 'side', h('p', { class: 'way' }, way), log, tools,
         button('close', 'ปิด', () => { menuOpen = false; render(); }, { class: 'btn main' })),
-      over && !menuOpen && popup(title, 'middle late', h('p', {}, hint), buttons),
-      mine && game.phase === 'boom' && popup(title, 'middle danger late', h('p', {}, hint), buttons),
+      over && !locked && !menuOpen && popup(title, 'middle', h('p', {}, hint), buttons),
+      mine && game.phase === 'boom' && popup(title, 'middle danger', h('p', {}, hint), buttons),
       h('div', { class: 'dock' },
         mine && game.phase === 'play' && selected && popup(cardName(selected), 'pick', picture(selected), h('p', {}, CARDS[selected][1]),
           h('div', { class: 'actions row' },
@@ -367,7 +372,7 @@ function table() {
               ? game.players.filter((p) => p.alive && p.id !== you).map((p) => button(`r-${p.id}`, nameOf(p.id), () => playSelected(p.id), { class: 'btn main' }))
               : button('play', 'ใช้ไพ่ใบนี้', () => playSelected(), { class: 'btn main' }),
             button('cancel', 'ยกเลิก', () => { selected = null; render(); }))),
-        mine && !selected && ['play', 'draw'].includes(game.phase) && popup(title, 'small late', h('p', {}, hint),
+        mine && !selected && ['play', 'draw'].includes(game.phase) && popup(title, 'small', h('p', {}, hint),
           game.peeked && h('div', { class: 'row chips' }, game.peeked.map((c, k) => button(`seen-${k}`, `${k ? 'ใบที่ 2' : 'บนสุด'}: ${cardName(c)}`, () => showCard(c)))), buttons),
         hand));
   }
@@ -377,14 +382,14 @@ function table() {
       h('div', { class: 'status' }, h('h2', {}, title), h('p', {}, hint), clock, buttons),
       h('div', { class: 'pile' }, discardText)),
     h('p', { class: 'way' }, way), seen,
-    hand && h('h2', {}, `ไพ่ในมือ ${game.hand.length + umbrellas} ใบ`), hand, log, tools);
+    hand && h('h2', {}, `ไพ่ในมือ ${game.hand.length + game.shields} ใบ`), hand, log, tools);
 }
 
-// One sound per move, plus a voice that reads out who used which card on whom.
+// One sound per move, plus a spoken line for the cards that have a scene.
 function announce(old, next) {
-  const { game, you } = next;
+  const { game } = next;
   if (!game || !old?.game || game.logCount < old.game.logCount) return;
-  // When each clip starts, in seconds after the card is played: on the throw, and on the pointing finger
+  // Only cards with a scene speak. Seconds after the card: on the throw, and on the pointing finger
   const CLIP_AT = { cheese: 0.9, gulp: 2.45 };
   const called = (id) => next.players.find((p) => p.id === id)?.name ?? '';
   const fresh = Math.min(game.logCount - old.game.logCount, game.log.length);
@@ -394,12 +399,11 @@ function announce(old, next) {
     if (e.type === 'play') {
       play('card', delay);
       play(e.card, delay + 0.15);
-      callout(called(e.player), e.card, e.target && called(e.target), delay + (e.card === 'gulp' ? 1.15 : 0.1), delay + (CLIP_AT[e.card] ?? 0.7));
-      if (scene && ['cheese', 'gulp'].includes(e.card)) revealAt = Math.max(revealAt, performance.now() + 4300);
+      if (CLIP_AT[e.card]) callout(e.card, delay + CLIP_AT[e.card]);
     } else if (e.type === 'shield') {
       play('shield', delay);
       play('shuffle', delay + 1.05);
-      callout(called(e.player), 'shield', null, delay + 0.1, delay + 0.7);
+      callout('shield', delay);
     } else if (e.type === 'out') {
       play('draw', delay);
       play('boom', delay + 0.5);
@@ -418,7 +422,6 @@ function announce(old, next) {
     delay += 0.35;
   }
   if (!events.length && old.game.phase === 'play' && game.phase === 'draw') play('pass');
-  if (game.turn === you && old.game.turn !== you) play('turn', delay + 0.4);
 }
 
 function describe(e) {

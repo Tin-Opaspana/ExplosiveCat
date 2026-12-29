@@ -104,14 +104,28 @@ function makeRat(index) {
   return rat;
 }
 
-export function createScene(drawings) {
+// ร่มกันพลุ: eight panels in two colours, held beside the rat until it is needed.
+function makeUmbrella(color) {
+  const umbrella = new THREE.Group();
+  for (let i = 0; i < 8; i++) {
+    const panel = new THREE.ConeGeometry(0.5, 0.3, 3, 1, true, (i * Math.PI) / 4, Math.PI / 4);
+    umbrella.add(mesh(panel, mat(i % 2 ? '#fffaf0' : color, { side: THREE.DoubleSide }), [0, 0.75, 0]));
+  }
+  umbrella.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.95, 8), mat('#8a4b3a'), [0, 0.45, 0]));
+  return umbrella;
+}
+
+export function createScene(drawings, names) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const el = document.createElement('div');
   el.className = 'stage';
   const labels = document.createElement('div');
   renderer.domElement.setAttribute('aria-hidden', 'true');
-  el.append(renderer.domElement, labels);
+  const note = document.createElement('div');
+  note.className = 'found';
+  note.hidden = true;
+  el.append(renderer.domElement, labels, note);
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new THREE.Scene();
@@ -119,11 +133,14 @@ export function createScene(drawings) {
   scene.fog = new THREE.Fog('#143c46', 16, 42);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
 
-  scene.add(new THREE.HemisphereLight('#bfe6ff', '#4a3a4f', 1.7));
+  const sky = new THREE.HemisphereLight('#bfe6ff', '#4a3a4f', 1.7);
+  scene.add(sky);
   const moon = new THREE.DirectionalLight('#fff0d0', 1.9);
   moon.position.set(5, 9, 7);
   const spot = new THREE.PointLight('#ffd24a', 0, 6, 1.4);
-  scene.add(moon, spot);
+  // Only used by the ส่องไฟฉาย cutscene
+  const torch = new THREE.SpotLight('#fff1c9', 0, 12, 0.42, 0.55, 1.2);
+  scene.add(moon, spot, torch, torch.target);
 
   // Ground, table and the fair behind it
   const ground = mesh(new THREE.CircleGeometry(40, 48), mat('#28505a', { roughness: 1 }));
@@ -209,6 +226,11 @@ export function createScene(drawings) {
     discard.add(card);
   }
 
+  // A quick wobble so everyone sees the deck being shuffled
+  function shuffleDeck() {
+    animate(0.8, (t) => { deck.position.x = Math.sin(t * Math.PI * 8) * 0.16 * (1 - t); });
+  }
+
   // Animations: each runs step(0..1), then done()
   const running = new Set();
   function animate(seconds, step, done, delay = 0) {
@@ -246,6 +268,72 @@ export function createScene(drawings) {
     }, () => { scene.remove(points); geometry.dispose(); material.dispose(); });
   }
 
+  // Cutscene for the one player who used ส่องไฟฉาย: lights out, move in on the
+  // deck, then the cards they may see rise into the torch beam.
+  const closeUp = new THREE.PerspectiveCamera();
+  closeUp.position.set(DECK_SPOT.x, TABLE_TOP + 3.1, 2.5);
+  closeUp.lookAt(DECK_SPOT.x, TABLE_TOP + 0.5, 0);
+  let focus = 0; // 0 = normal view, 1 = fully moved in
+  let show = null;
+  function lookAtCards(cards) {
+    endShow(true);
+    const mine = { cards: [], timer: 0 };
+    show = mine;
+    el.classList.add('peeking');
+    note.hidden = true;
+    animate(0.9, (t) => { if (show === mine) focus = t * t * (3 - 2 * t); }, () => {
+      if (show !== mine) return;
+      const ahead = new THREE.Vector3(0, 0, -2.3).applyQuaternion(closeUp.quaternion).add(closeUp.position);
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(closeUp.quaternion);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(closeUp.quaternion);
+      const size = Math.min(0.95, camera.aspect * 0.95);
+      const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(FLAT, 0, 0));
+      cards.forEach((id, i) => {
+        const card = makeCard(id);
+        const spin = new THREE.Quaternion();
+        const to = ahead.clone().addScaledVector(right, (i - (cards.length - 1) / 2) * 0.82 * size).addScaledVector(up, 0.12);
+        const from = DECK_SPOT.clone().setY(TABLE_TOP + deck.count * 0.026);
+        mine.cards.push(card);
+        card.scale.setScalar(0.001);
+        scene.add(card);
+        animate(0.6, (t) => {
+          const s = 1 - (1 - t) ** 3;
+          card.position.lerpVectors(from, to, s);
+          card.scale.setScalar(Math.max(0.001, s * size));
+          spin.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (1 - s) * Math.PI * 2);
+          card.quaternion.slerpQuaternions(flat, closeUp.quaternion, s).multiply(spin);
+        }, null, i * 0.3);
+      });
+      note.replaceChildren(...cards.map((id, i) => {
+        const line = document.createElement('p');
+        line.textContent = `${i ? 'ใบที่ 2' : 'ใบบนสุด'}: ${names[id]}`;
+        return line;
+      }));
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'btn main';
+      close.textContent = 'ปิดไฟฉาย';
+      close.addEventListener('click', () => endShow(false));
+      note.append(close);
+      note.hidden = false;
+      close.focus({ preventScroll: true });
+      mine.timer = setTimeout(() => { if (show === mine) endShow(false); }, 6000);
+    }, 0.25);
+  }
+  function endShow(now) {
+    if (!show) return;
+    clearTimeout(show.timer);
+    for (const card of show.cards) scene.remove(card);
+    show = null;
+    note.hidden = true;
+    el.classList.remove('peeking');
+    if (now) focus = 0;
+    else {
+      const from = focus;
+      animate(0.6, (t) => { if (!show) focus = from * (1 - t); });
+    }
+  }
+
   // Seats
   let seats = new Map();
   let seatKey = '';
@@ -269,9 +357,11 @@ export function createScene(drawings) {
       rat.position.y = 0.56;
       const hat = makeHat(i, HATS[i]);
       hat.position.set(0, 1.9, 0.02);
-      group.add(stool, rat, hat);
+      const umbrella = makeUmbrella(HATS[i]);
+      restUmbrella(umbrella);
+      group.add(stool, rat, hat, umbrella);
       scene.add(group);
-      seats.set(p.id, { group, rat, hat, index: i, gone: false });
+      seats.set(p.id, { group, rat, hat, umbrella, index: i, gone: false });
     });
   }
   const above = (id, y) => {
@@ -279,8 +369,31 @@ export function createScene(drawings) {
     return new THREE.Vector3(group.position.x, y, group.position.z);
   };
 
+  function restUmbrella(umbrella) {
+    umbrella.position.set(0.62, 0.55, 0.1);
+    umbrella.rotation.set(0, 0, -0.3);
+    umbrella.scale.setScalar(1);
+  }
+  // Swings overhead, takes the blast, then blows away.
+  function openUmbrella(id, delay) {
+    const { umbrella, index } = seats.get(id);
+    umbrella.visible = true;
+    animate(0.45, (t) => {
+      umbrella.position.set(0.62 * (1 - t), 0.55 + t * 1.1, 0.1);
+      umbrella.rotation.z = -0.3 * (1 - t);
+      umbrella.scale.setScalar(1 + t * 0.7);
+    }, () => {
+      if (!calm.matches && !document.hidden) burst(above(id, 3.1), HATS[index]);
+      animate(0.9, (t) => {
+        umbrella.position.y = 1.65 + t * t * 5;
+        umbrella.rotation.set(t * 3, t * 9, 0);
+      }, () => { umbrella.visible = false; });
+    }, delay);
+  }
+
   function leaveHat(seat) {
     seat.gone = true;
+    seat.umbrella.visible = false;
     seat.rat.visible = false;
     seat.hat.position.set(0, 0.57, 0);
   }
@@ -310,7 +423,11 @@ export function createScene(drawings) {
     }
     if (seen === null) {
       // First look at this game: show how things stand, without replaying it.
-      for (const p of next.players) if (!p.alive) leaveHat(seats.get(p.id));
+      for (const p of next.players) {
+        const seat = seats.get(p.id);
+        seat.umbrella.visible = p.shield;
+        if (!p.alive) leaveHat(seat);
+      }
     } else {
       const fresh = Math.min(next.logCount - seen, next.log.length);
       let delay = 0;
@@ -320,6 +437,11 @@ export function createScene(drawings) {
           if (e.lost) fly(e.lost, above(e.target, 1.6), DISCARD_SPOT, delay + 0.35, () => addToDiscard(e.lost));
         } else if (e.type === 'draw') {
           fly(null, DECK_SPOT, above(e.player, 1.4), delay);
+        } else if (e.type === 'boom') {
+          fly('boom', DECK_SPOT, above(e.player, 1.4), delay);
+        } else if (e.type === 'shield') {
+          openUmbrella(e.player, delay);
+          fly('boom', above(e.player, 1.6), DECK_SPOT, delay + 0.45, shuffleDeck);
         } else if (e.type === 'out') {
           fly('boom', DECK_SPOT, above(e.player, 1.4), delay);
           launch(e.player, delay + 0.6);
@@ -328,12 +450,14 @@ export function createScene(drawings) {
       }
     }
     if (seen === null && next.discardTop) addToDiscard(next.discardTop);
+    if (seen !== null && next.peeked && !game?.peeked) lookAtCards(next.peeked);
+    if (show && !next.peeked) endShow(false); // their turn ended while looking
     seen = next.logCount;
     game = next;
     deck.count = next.deckCount;
     arrows.forEach((a) => { a.scale.x = -next.direction; });
 
-    pins = Object.entries(tags.seats).map(([id, tag]) => [tag, above(id, 0.2)]);
+    pins = Object.entries(tags.seats).map(([id, tag]) => [tag, above(id, id === state.you ? 0.1 : 2.75)]);
     labels.replaceChildren(tags.deck, tags.discard, ...pins.map(([tag]) => tag));
     draw(0);
   }
@@ -352,30 +476,30 @@ export function createScene(drawings) {
 
   let width = 0;
   let height = 0;
+  let covered = 0; // pixels at the bottom hidden behind the hand
+  let applied = -1;
   function resize() {
-    if (el.clientWidth === width && el.clientHeight === height) return;
-    width = el.clientWidth;
-    height = el.clientHeight;
+    const inset = covered * (1 - focus);
+    if (el.clientWidth === width && el.clientHeight === height && inset === applied) return;
+    if (el.clientWidth !== width || el.clientHeight !== height) {
+      width = el.clientWidth;
+      height = el.clientHeight;
+      if (width && height) renderer.setSize(width, height, false);
+    }
     if (!width || !height) return;
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    applied = inset;
+    // Centre the table in the part of the screen that the hand does not cover.
+    const free = Math.max(height * 0.45, height - inset);
+    camera.aspect = width / free;
+    camera.setViewOffset(width, free, 0, 0, width, height);
   }
+  function frame(bottom) { covered = bottom; }
 
   const point = new THREE.Vector3();
   let clock = 0;
   function draw(dt) {
-    resize();
-    if (!width || !height || !game) return;
+    if (!game) return;
     clock += dt;
-    const wide = Math.tan(THREE.MathUtils.degToRad(21)) * camera.aspect;
-    // Narrow screens: step back just enough for the outer seats, and look from higher up.
-    const reach = Math.max(...[...seats.values()].map((s) => Math.abs(s.group.position.x)), 2.4) + 1.05;
-    const far = Math.max(10.5, reach / wide + 0.8);
-    const tilt = camera.aspect < 1.2 ? 0.75 : 0.56;
-    camera.position.set(Math.sin(look) * far * Math.cos(tilt), 1 + far * Math.sin(tilt), Math.cos(look) * far * Math.cos(tilt));
-    camera.lookAt(0, 0.95, 0);
-
     for (const a of [...running]) {
       a.age += dt;
       if (a.age < 0) continue;
@@ -383,13 +507,30 @@ export function createScene(drawings) {
       a.step(t);
       if (t === 1) { running.delete(a); a.done?.(); }
     }
+    resize();
+    if (!width || !height) return;
+    const wide = Math.tan(THREE.MathUtils.degToRad(21)) * camera.aspect;
+    // Narrow screens: step back just enough for the outer seats, and look from higher up.
+    const reach = Math.max(...[...seats.values()].map((s) => Math.abs(s.group.position.x)), 2.4) + 0.85;
+    const far = Math.max(8.7, reach / wide + 0.8);
+    const tilt = camera.aspect < 1.2 ? 0.85 : 0.72;
+    camera.position.set(Math.sin(look) * far * Math.cos(tilt), 1 + far * Math.sin(tilt), Math.cos(look) * far * Math.cos(tilt));
+    camera.lookAt(0, 0.95, 0);
+    camera.position.lerp(closeUp.position, focus);
+    camera.quaternion.slerp(closeUp.quaternion, focus);
+    sky.intensity = 1.7 * (1 - focus * 0.96);
+    moon.intensity = 1.9 * (1 - focus);
+    torch.intensity = focus * 9;
+    torch.position.copy(camera.position);
+    torch.target.position.set(DECK_SPOT.x, TABLE_TOP + 0.5, 0);
+
     if (!calm.matches) {
       wheel.rotation.z = clock * 0.08;
       for (const cabin of cabins) cabin.rotation.z = -wheel.rotation.z;
       way.rotation.y = -game.direction * clock * 0.25;
     }
     const now = game.turn && seats.get(game.turn);
-    spot.intensity = now ? 9 : 0;
+    spot.intensity = now ? 9 * (1 - focus) : 0;
     if (now) spot.position.set(now.group.position.x * 0.9, 3.1, now.group.position.z * 0.9 + 0.5);
     for (const seat of seats.values()) {
       if (seat.gone) continue;
@@ -402,7 +543,7 @@ export function createScene(drawings) {
       point.copy(at).project(camera);
       const half = tag.offsetWidth / 2 + 4;
       const x = THREE.MathUtils.clamp((point.x + 1) * width / 2, half, width - half);
-      const y = Math.min((1 - point.y) * height / 2, height - tag.offsetHeight - 4);
+      const y = THREE.MathUtils.clamp((1 - point.y) * height / 2 - tag.offsetHeight, 4, height - tag.offsetHeight - 4);
       tag.style.transform = `translate(${x}px, ${y}px) translateX(-50%)`;
     }
   }
@@ -414,5 +555,5 @@ export function createScene(drawings) {
     if (el.isConnected) draw(dt);
   });
 
-  return { el, update };
+  return { el, update, frame };
 }

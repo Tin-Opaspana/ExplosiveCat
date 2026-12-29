@@ -1,4 +1,6 @@
 // Draws whatever the server's newest `state` says. See API.md.
+import { isMuted, play, speak, toggleMute } from '/sound.js';
+
 const CARDS = {
   peek: ['ส่องไฟฉาย', 'แอบดู 2 ใบบนสุด แล้วลงไพ่อื่นได้อีก 1 ใบ',
     '<path d="M5 19h15l8-6v22l-8-6H5z"/><path d="M34 24h9M33 15l7-5M33 33l7 5"/>'],
@@ -17,6 +19,8 @@ const cardName = (id) => CARDS[id][0];
 
 const app = document.getElementById('app');
 const toast = document.getElementById('toast');
+let menuOpen = false;
+let overAt = -1e9; // when the current game ended
 let scene = null; // the 3D table; stays null if this device cannot draw it
 let socket, state = null, seat = read(sessionStorage), selected = null, clockEnd = 0, retry = 0, toastTimer;
 
@@ -81,6 +85,9 @@ function receive(message) {
     remember({ room: message.room, token: message.token });
   } else if (message.type === 'state') {
     const old = state?.game;
+    announce(state, message);
+    if (old && old.phase !== 'over' && message.game?.phase === 'over') overAt = performance.now();
+    if (!message.game) menuOpen = false;
     state = message;
     clockEnd = performance.now() + (message.msLeft ?? 0);
     const game = message.game;
@@ -108,7 +115,8 @@ function receive(message) {
 async function load3D() {
   try {
     const { createScene } = await import('/scene.js');
-    scene = createScene(Object.fromEntries(Object.entries(CARDS).map(([id, card]) => [id, card[2]])));
+    scene = createScene(Object.fromEntries(Object.entries(CARDS).map(([id, card]) => [id, card[2]])),
+      Object.fromEntries(Object.entries(CARDS).map(([id, card]) => [id, card[0]])));
     if (state?.game) render();
   } catch (error) {
     console.warn('3D is not available, using the flat table', error);
@@ -118,6 +126,7 @@ async function load3D() {
 function render() {
   const key = document.activeElement?.dataset?.key;
   app.replaceChildren(!state ? home() : !state.game ? lobby() : table());
+  scene?.frame(app.querySelector('.dock .hand')?.offsetHeight ?? 0);
   if (key) app.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus();
   tick();
 }
@@ -180,6 +189,13 @@ function playSelected(target) {
   selected = null;
 }
 
+// Every choice in the 3D game opens in one of these small windows.
+function popup(title, look, ...content) {
+  const late = look.includes('late') // let the final launch play before the result covers it
+    && `animation-delay:${Math.max(0, 2.4 - (performance.now() - overAt) / 1000)}s`;
+  return h('section', { class: `pop ${look}`, role: 'dialog', 'aria-label': title, style: late }, h('h2', {}, title), ...content);
+}
+
 function table() {
   const { game, you } = state;
   const mine = game.turn === you;
@@ -196,7 +212,7 @@ function table() {
       onclick: pick ? () => playSelected(p.id) : undefined,
     },
     h('span', { class: 'name' }, nameOf(p.id)),
-    h('small', {}, !p.alive ? 'ลอยไปแล้ว' : `${p.handCount} ใบ${info && !info.connected ? ' (หลุด)' : ''}`));
+    h('small', {}, !p.alive ? 'ลอยไปแล้ว' : `${p.handCount} ใบ${p.shield ? ' มีร่ม' : ''}${info && !info.connected ? ' (หลุด)' : ''}`));
   });
   const way = game.direction === 1 ? 'เดินตาตามเข็มนาฬิกา' : 'เดินตาทวนเข็มนาฬิกา';
   const deckText = [h('span', { class: 'name' }, `กองจั่ว ${game.deckCount}`), h('small', {}, `พลุแตก ${game.boomLeft}`)];
@@ -209,7 +225,10 @@ function table() {
     hint = 'หนูตัวสุดท้ายที่ยังนั่งอยู่บนเก้าอี้';
   } else if (!mine) {
     title = `ตาของ ${nameOf(game.turn)}`;
-    hint = alive ? (game.phase === 'play' ? 'กำลังเลือกไพ่' : 'กำลังจะจั่ว') : 'คุณลอยขึ้นฟ้าไปแล้ว ดูต่อได้';
+    hint = alive ? { play: 'กำลังเลือกไพ่', draw: 'กำลังจะจั่ว', boom: 'จั่วโดนพลุแตก กำลังกางร่ม' }[game.phase] : 'คุณลอยขึ้นฟ้าไปแล้ว ดูต่อได้';
+  } else if (game.phase === 'boom') {
+    title = 'โดนพลุแตก!';
+    hint = 'ใช้ร่มกันพลุเพื่อรอด พลุจะกลับเข้ากองแล้วสับใหม่ทั้งกอง';
   } else if (choosing) {
     title = 'เลือกหนูที่จะชน';
     hint = 'แตะชื่อหนูที่จะให้ทำไพ่หล่น';
@@ -231,41 +250,98 @@ function table() {
     selected && selected !== 'recall'
       && button('play', `ลง${cardName(selected)}`, () => playSelected(), { class: 'btn main' }),
     button('pass', 'ข้ามไปจั่ว', () => send({ type: 'pass' })),
+  ] : mine && game.phase === 'boom' ? [
+    button('shield', 'ใช้ร่มกันพลุ', () => send({ type: 'shield' }), { class: 'btn main' }),
   ] : mine ? [button('draw', 'จั่วไพ่', () => send({ type: 'draw' }), { class: 'btn main' })] : [];
 
-  const status = h('div', { class: 'status' }, h('h2', {}, title), h('p', {}, hint),
-    !over && h('div', { class: 'clock' }, h('i')),
-    actions.length > 0 && h('div', { class: 'actions row' }, actions));
+  const hand = alive && !over && h('div', { class: 'hand' }, game.hand.map((c, i) => h('button', {
+    type: 'button', class: `card c-${c}`, 'data-key': `c-${i}`,
+    'aria-pressed': String(selected === c && game.hand.indexOf(c) === i),
+    disabled: !mine || game.phase !== 'play' || (c === 'peek' && !game.canPeek),
+    onclick: () => { selected = selected === c ? null : c; render(); },
+  }, art(CARDS[c][2]), h('span', { class: 'name' }, cardName(c)), h('span', { class: 'does' }, CARDS[c][1]))));
+  const clock = !over && h('div', { class: 'clock' }, h('i'));
+  const seen = game.peeked && h('section', { class: 'seen' }, h('p', {}, 'ไพ่บนสุดตอนที่คุณมอง (เห็นคนเดียว)'),
+    h('ol', {}, game.peeked.map((c) => h('li', {}, cardName(c)))));
+  const log = h('ul', { class: 'log' }, [...game.log].reverse().map((e) => h('li', {}, describe(e))));
+  const buttons = actions.length > 0 && h('div', { class: 'actions row' }, actions);
+  const tools = h('div', { class: 'tools' },
+    button('mute', isMuted() ? 'เปิดเสียง' : 'ปิดเสียง', () => { toggleMute(); render(); }),
+    document.fullscreenEnabled && button('full', document.fullscreenElement ? 'ย่อจอ' : 'เต็มจอ', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(() => {});
+    }));
+
   if (scene) {
     scene.update(state, {
       seats: Object.fromEntries(game.players.map((p, i) => [p.id, seats[i]])),
-      deck: h('div', { class: 'seat corner left' }, deckText),
-      discard: h('div', { class: 'seat corner right' }, discardText),
+      deck: h('div', { class: 'seat corner deck' }, deckText),
+      discard: h('div', { class: 'seat corner discard' }, discardText),
     });
+    return h('div', { class: 'arena' }, scene.el,
+      !over && h('div', { class: 'turn' }, h('span', {}, title), clock),
+      button('menu', 'เมนู', () => { menuOpen = !menuOpen; render(); }, { class: 'btn menu', 'aria-expanded': String(menuOpen) }),
+      menuOpen && popup('เมนู', 'side', h('p', { class: 'way' }, way), log, tools,
+        button('close', 'ปิด', () => { menuOpen = false; render(); }, { class: 'btn main' })),
+      over && !menuOpen && popup(title, 'middle late', h('p', {}, hint), buttons),
+      mine && game.phase === 'boom' && popup(title, 'middle danger', h('p', {}, hint), buttons),
+      h('div', { class: 'dock' },
+        mine && game.phase === 'play' && selected && popup(cardName(selected), '', h('p', {}, CARDS[selected][1]),
+          h('div', { class: 'actions row' },
+            selected === 'recall'
+              ? game.players.filter((p) => p.alive && p.id !== you).map((p) => button(`r-${p.id}`, nameOf(p.id), () => playSelected(p.id), { class: 'btn main' }))
+              : button('play', 'ใช้ไพ่ใบนี้', () => playSelected(), { class: 'btn main' }),
+            button('cancel', 'ยกเลิก', () => { selected = null; render(); }))),
+        mine && !selected && ['play', 'draw'].includes(game.phase) && popup(title, 'small', h('p', {}, hint),
+          game.peeked && h('p', {}, `เห็นตอนส่องไฟ: ${game.peeked.map(cardName).join(', ')}`), buttons),
+        hand));
   }
-
   return h('div', {},
-    scene ? [scene.el, h('section', { class: 'table solo' }, status)] : [
-      h('div', { class: 'line' }, seats),
-      h('section', { class: 'table' }, h('div', { class: 'pile' }, deckText), status, h('div', { class: 'pile' }, discardText)),
-    ],
-    h('p', { class: 'way' }, way),
-    game.peeked && h('section', { class: 'seen' }, h('p', {}, 'ไพ่บนสุดตอนที่คุณมอง (เห็นคนเดียว)'),
-      h('ol', {}, game.peeked.map((c) => h('li', {}, cardName(c))))),
-    alive && !over && h('section', {}, h('h2', {}, `ไพ่ในมือ ${game.hand.length} ใบ`),
-      h('div', { class: 'hand' }, game.hand.map((c, i) => h('button', {
-        type: 'button', class: `card c-${c}`, 'data-key': `c-${i}`,
-        'aria-pressed': String(selected === c && game.hand.indexOf(c) === i),
-        disabled: !mine || game.phase !== 'play' || (c === 'peek' && !game.canPeek),
-        onclick: () => { selected = selected === c ? null : c; render(); },
-      }, art(CARDS[c][2]), h('span', { class: 'name' }, cardName(c)), h('span', {}, CARDS[c][1]))))),
-    h('ul', { class: 'log' }, [...game.log].reverse().map((e) => h('li', {}, describe(e)))));
+    h('div', { class: 'line' }, seats),
+    h('section', { class: 'table' }, h('div', { class: 'pile' }, deckText),
+      h('div', { class: 'status' }, h('h2', {}, title), h('p', {}, hint), clock, buttons),
+      h('div', { class: 'pile' }, discardText)),
+    h('p', { class: 'way' }, way), seen,
+    hand && h('h2', {}, `ไพ่ในมือ ${game.hand.length} ใบ`), hand, log, tools);
+}
+
+// One sound per move, plus a voice that reads out who used which card on whom.
+function announce(old, next) {
+  const { game, you } = next;
+  if (!game || !old?.game || game.logCount < old.game.logCount) return;
+  const called = (id) => next.players.find((p) => p.id === id)?.name ?? '';
+  const fresh = Math.min(game.logCount - old.game.logCount, game.log.length);
+  const events = fresh ? game.log.slice(-fresh) : [];
+  let delay = 0;
+  for (const e of events) {
+    if (e.type === 'play') {
+      play('card', delay);
+      play(e.card, delay + 0.15);
+      speak(`${called(e.player)} ใช้งาน ${cardName(e.card)}${e.target ? ` ใส่ ${called(e.target)}` : ''}`);
+    } else if (e.type === 'shield') {
+      play('shield', delay);
+      play('shuffle', delay + 1.05);
+      speak(`${called(e.player)} ใช้งาน ร่มกันพลุ`);
+    } else if (e.type === 'out') {
+      play('draw', delay);
+      play('out', delay + 0.6);
+    } else if (e.type === 'win') play('win', delay + 2);
+    else {
+      play('draw', delay);
+      if (e.type === 'boom') play('boom', delay + 0.5);
+    }
+    delay += 0.35;
+  }
+  if (!events.length && old.game.phase === 'play' && game.phase === 'draw') play('pass');
+  if (game.turn === you && old.game.turn !== you) play('turn', delay + 0.4);
 }
 
 function describe(e) {
   if (e.type === 'win') return `${e.players.map(nameOf).join(' และ ')} ชนะ`;
   const who = nameOf(e.player);
   if (e.type === 'draw') return `${who} จั่วไพ่อย่างปลอดภัย`;
+  if (e.type === 'boom') return `${who} จั่วโดนพลุแตก แต่ยังมีร่ม`;
+  if (e.type === 'shield') return `${who} ใช้ร่มกันพลุ แล้วสับกองจั่วใหม่`;
   if (e.type === 'out') return `${who} จั่วโดนพลุแตก ลอยขึ้นฟ้าไปแล้ว`;
   if (e.card !== 'recall') return `${who} ลง${cardName(e.card)}`;
   return `${who} ใช้ชนถาดหกใส่ ${nameOf(e.target)} ${e.lost ? `ทิ้ง${cardName(e.lost)}` : 'แต่ไม่มีไพ่ในมือ'}`;
@@ -279,6 +355,7 @@ function tick() {
   clock.classList.toggle('low', left < 8000);
 }
 setInterval(tick, 250);
+document.addEventListener('fullscreenchange', render);
 setInterval(() => { if (state && socket?.readyState === WebSocket.OPEN) send({ type: 'ping' }); }, 240_000);
 
 render();

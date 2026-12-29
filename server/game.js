@@ -33,7 +33,7 @@ export function createGame(playerIds, rand = randomInt) {
     .filter(([card]) => !(n === 2 && card === 'reverse'))
     .flatMap(([card, count]) => Array(count).fill(card));
   shuffle(commands, rand);
-  const players = playerIds.map((id) => ({ id, hand: commands.splice(0, HAND_SIZE), alive: true }));
+  const players = playerIds.map((id) => ({ id, hand: commands.splice(0, HAND_SIZE), alive: true, shield: true }));
   // deck[0] is the top card.
   const deck = shuffle([...commands, ...Array(n - 1).fill(BOOM)], rand);
   const game = {
@@ -41,7 +41,7 @@ export function createGame(playerIds, rand = randomInt) {
     discard: [],
     turn: rand(n),
     direction: 1,
-    phase: 'play', // play -> draw -> (next player) play ... -> over
+    phase: 'play', // play -> draw -> (boom, if a shield can save you) -> next player ... -> over
     winners: [],
     log: [],
   };
@@ -118,6 +118,12 @@ export function draw(game, id) {
     return;
   }
   const card = game.fromBottom ? game.deck.pop() : game.deck.shift();
+  if (card === BOOM && me.shield) {
+    // The firework is out of the deck until the player opens the umbrella.
+    game.phase = 'boom';
+    game.log.push({ type: 'boom', player: id });
+    return;
+  }
   if (card === BOOM) {
     me.alive = false;
     me.hand = [];
@@ -130,6 +136,20 @@ export function draw(game, id) {
     me.hand.push(card);
     game.log.push({ type: 'draw', player: id });
   }
+  nextTurn(game);
+}
+
+// Use ร่มกันพลุ: the firework goes back and the whole deck is shuffled.
+export function shield(game, id) {
+  requireTurn(game, id, 'boom');
+  currentPlayer(game).shield = false;
+  game.deck.push(BOOM);
+  shuffle(game.deck, game.rand);
+  game.log.push({ type: 'shield', player: id });
+  nextTurn(game);
+}
+
+function nextTurn(game) {
   const n = game.players.length;
   do game.turn = (game.turn + game.direction + n) % n;
   while (!game.players[game.turn].alive);
@@ -147,6 +167,7 @@ export function timeout(game) {
   if (game.phase === 'over') return;
   const { id } = currentPlayer(game);
   if (game.phase === 'play') pass(game, id);
+  else if (game.phase === 'boom') shield(game, id);
   else draw(game, id);
 }
 
@@ -166,7 +187,7 @@ export function viewFor(game, id) {
     hand: me ? [...me.hand] : [],
     peeked: myTurn && game.peeked ? [...game.peeked] : null,
     canPeek: myTurn && game.phase === 'play' && !game.peeked,
-    players: game.players.map((p) => ({ id: p.id, alive: p.alive, handCount: p.hand.length })),
+    players: game.players.map((p) => ({ id: p.id, alive: p.alive, shield: p.shield, handCount: p.hand.length })),
     winners: game.winners,
     logCount: game.log.length,
     log: game.log.slice(-12),

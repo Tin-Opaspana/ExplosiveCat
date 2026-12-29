@@ -28,6 +28,7 @@ How the screens talk to the server. Rules are in `RULES.md`; if they disagree, `
 | `{type:"play", card, target?}` | Your turn, phase `play`. `target` is a player id, for `recall` only |
 | `{type:"pass"}` | Your turn, phase `play`. Moves on to `draw` |
 | `{type:"draw"}` | Your turn, phase `draw` |
+| `{type:"shield"}` | Your turn, phase `boom`. Uses ร่มกันพลุ; the firework goes back and the whole deck is shuffled |
 | `{type:"ping"}` | Any time. No reply. Keeps a free host awake while friends are still joining |
 | `{type:"leave"}` | In the lobby or after a game |
 
@@ -50,7 +51,8 @@ you       your player id
 players   [{id, name, connected, host}] in seat order
 msLeft    milliseconds left in this phase, or null
 game      null in the lobby, otherwise:
-  phase         "play" | "draw" | "over"
+  phase         "play" | "draw" | "boom" | "over". "boom" means the current player drew
+                พลุแตก and still has ร่มกันพลุ to use. If time runs out it is used for them
   turn          player id, or null when over
   direction     1 or -1
   deckCount     cards left to draw
@@ -62,17 +64,20 @@ game      null in the lobby, otherwise:
   peeked        cards seen with ส่องไฟฉาย this turn, top first, or null.
                 This is what you saw then; it does not change after a swap
   canPeek       whether ส่องไฟฉาย can be played now
-  players       [{id, alive, handCount}]
+  players       [{id, alive, shield, handCount}]. shield is true until ร่มกันพลุ is used
   winners       player ids
   logCount      total events so far this game, to tell which log entries are new
   log           last 12 events:
                 {type:"play", player, card, target?, lost?}
                 {type:"draw", player}
+                {type:"boom", player}     drew พลุแตก, still has a shield
+                {type:"shield", player}   used it
                 {type:"out", player}
                 {type:"win", players}
 ```
 
 Playing `peek` keeps the phase at `play` and does not reset the clock. Any other card moves to `draw`.
+While the phase is `boom`, that one พลุแตก is in neither `deckCount` nor `boomLeft`.
 
 ## Run it
 

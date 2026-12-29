@@ -6,10 +6,10 @@ const ids = (n) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 const count = (cards, card) => cards.filter((c) => c === card).length;
 
 // A small fixed position. Player 1 to move.
-function setup({ n = 3, hands = [], deck }) {
+function setup({ n = 3, hands = [], deck, shields = false }) {
   const game = g.createGame(ids(n));
   game.turn = 0;
-  game.players.forEach((p, i) => { p.hand = [...(hands[i] ?? [])]; });
+  game.players.forEach((p, i) => { p.hand = [...(hands[i] ?? [])]; p.shield = shields; });
   game.deck = [...deck];
   return game;
 }
@@ -22,7 +22,7 @@ test('deck sizes follow RULES.md for 2-6 players', () => {
     assert.equal(all.length, (n === 2 ? 34 : 42) + n - 1);
     assert.equal(count(game.deck, 'boom'), n - 1);
     assert.equal(count(all, 'reverse'), n === 2 ? 0 : 8);
-    assert.ok(game.players.every((p) => p.hand.length === 3 && !p.hand.includes('boom')));
+    assert.ok(game.players.every((p) => p.hand.length === 3 && !p.hand.includes('boom') && p.shield));
   }
   assert.throws(() => g.createGame(ids(1)), code('player_count'));
   assert.throws(() => g.createGame(ids(7)), code('player_count'));
@@ -87,6 +87,37 @@ test('drawing boom knocks out, skips the seat, and the last player wins', () => 
   g.draw(game, 'p2');
   assert.deepEqual(game.winners, ['p3']);
   assert.throws(() => g.draw(game, 'p3'), code('game_over'));
+});
+
+test('a shield saves you once, then the whole deck is shuffled', () => {
+  const game = setup({ hands: [['peek']], deck: ['boom', 'swap', 'recall', 'reverse', 'boom'], shields: true });
+  assert.throws(() => g.shield(game, 'p1'), code('wrong_phase'));
+  g.pass(game, 'p1');
+  g.draw(game, 'p1');
+  assert.equal(game.phase, 'boom');
+  assert.equal(game.players[0].alive, true);
+  assert.throws(() => g.shield(game, 'p2'), code('not_your_turn'));
+  assert.throws(() => g.draw(game, 'p1'), code('wrong_phase'));
+  game.rand = () => 0; // a known shuffle, to prove the whole deck moves
+  g.shield(game, 'p1');
+  assert.deepEqual(game.deck, ['recall', 'reverse', 'boom', 'boom', 'swap']);
+  assert.deepEqual(game.players[0].hand, ['peek']);
+  assert.equal(g.viewFor(game, 'p2').players[0].shield, false);
+  assert.equal(g.currentPlayer(game).id, 'p2');
+
+  game.turn = 0;
+  game.deck = ['boom', 'swap', 'boom'];
+  g.pass(game, 'p1');
+  g.draw(game, 'p1');
+  assert.equal(game.players[0].alive, false);
+});
+
+test('running out of time opens the shield for you', () => {
+  const game = setup({ deck: ['boom', 'swap', 'boom'], shields: true });
+  for (let i = 0; i < 3; i++) g.timeout(game);
+  assert.equal(game.players[0].alive, true);
+  assert.equal(game.players[0].shield, false);
+  assert.equal(count(game.deck, 'boom'), 2);
 });
 
 test('an empty deck gives a shared win to the smallest hands', () => {

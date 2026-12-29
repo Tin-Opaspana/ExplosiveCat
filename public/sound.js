@@ -49,6 +49,7 @@ function unlock() {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
   if (context.state === 'suspended') context.resume();
+  warmUp();
   startMusic();
 }
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, unlock);
@@ -169,6 +170,18 @@ if (canSpeak) {
 }
 // Card callouts: the device's voice says only the names, which players type
 // themselves. The rest is a recorded clip in /voice, one per card.
+const CARDS_WITH_VOICE = ['peek', 'swap', 'shortcut', 'reverse', 'recall', 'cheese', 'gulp', 'shield'];
+let warm = false;
+// Load every clip and wake the device's voice early, so the first callout is not late.
+function warmUp() {
+  if (warm) return;
+  warm = true;
+  CARDS_WITH_VOICE.forEach(clip);
+  if (!canSpeak || muted) return;
+  const line = new SpeechSynthesisUtterance(' ');
+  line.volume = 0;
+  speechSynthesis.speak(line);
+}
 const clips = new Map();
 function clip(id) {
   if (!clips.has(id)) {
@@ -190,6 +203,7 @@ function sayName(name) {
   line.voice = voice;
   line.lang = voice.lang;
   line.volume = volumes.voice;
+  line.rate = 1.3;
   const done = new Promise((resolve) => { line.onend = resolve; line.onerror = resolve; });
   speechSynthesis.speak(line);
   return Promise.race([done, wait(2500)]); // some browsers never report the end
@@ -203,19 +217,28 @@ async function playClip(id) {
     const gain = context.createGain();
     gain.gain.value = 1.7;
     playing.connect(gain).connect(voiceBus);
-    playing.onended = resolve;
+    playing.onended = () => { duck(false); resolve(); };
+    duck(true);
     playing.start();
   });
 }
 
-export async function callout(name, id, target, delay = 0) {
+// Effects step back while a clip plays, so the words stay clear.
+function duck(on) {
+  fx.gain.setTargetAtTime(volumes.fx * FULL.fx * (on ? 0.4 : 1), context.currentTime, 0.05);
+}
+
+const LONGEST_WAIT = 0.6;
+// The name starts after `delay` seconds and the clip at `clipAt`, to match the scene.
+// A slow voice may hold the clip back by LONGEST_WAIT at most.
+export async function callout(name, id, target, delay = 0, clipAt = delay) {
   if (muted || context?.state !== 'running') return;
   const mine = ++current;
   hush(); // the new card's effect should not play under the old callout
   const stale = () => muted || mine !== current;
-  const [start] = await Promise.all([playClip(id), wait(delay * 1000)]);
-  if (stale()) return;
-  await sayName(name);
+  const named = wait(delay * 1000).then(() => (stale() ? null : sayName(name)));
+  const [start] = await Promise.all([playClip(id), wait(clipAt * 1000),
+    Promise.race([named, wait((clipAt + LONGEST_WAIT) * 1000)])]);
   if (stale() || !start) return;
   await start();
   if (target && !stale()) await sayName(target);

@@ -384,6 +384,8 @@ function table() {
 function announce(old, next) {
   const { game, you } = next;
   if (!game || !old?.game || game.logCount < old.game.logCount) return;
+  // When each clip starts, in seconds after the card is played: on the throw, and on the pointing finger
+  const CLIP_AT = { cheese: 0.9, gulp: 2.45 };
   const called = (id) => next.players.find((p) => p.id === id)?.name ?? '';
   const fresh = Math.min(game.logCount - old.game.logCount, game.log.length);
   const events = fresh ? game.log.slice(-fresh) : [];
@@ -392,12 +394,12 @@ function announce(old, next) {
     if (e.type === 'play') {
       play('card', delay);
       play(e.card, delay + 0.15);
-      callout(called(e.player), e.card, e.target && called(e.target), delay + (e.card === 'gulp' ? 1.3 : 0.75));
+      callout(called(e.player), e.card, e.target && called(e.target), delay + (e.card === 'gulp' ? 1.15 : 0.1), delay + (CLIP_AT[e.card] ?? 0.7));
       if (scene && ['cheese', 'gulp'].includes(e.card)) revealAt = Math.max(revealAt, performance.now() + 4300);
     } else if (e.type === 'shield') {
       play('shield', delay);
       play('shuffle', delay + 1.05);
-      callout(called(e.player), 'shield', null, delay + 1.8);
+      callout(called(e.player), 'shield', null, delay + 0.1, delay + 0.7);
     } else if (e.type === 'out') {
       play('draw', delay);
       play('boom', delay + 0.5);

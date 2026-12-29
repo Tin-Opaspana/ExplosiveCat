@@ -20,6 +20,7 @@ const cardName = (id) => CARDS[id][0];
 const app = document.getElementById('app');
 const toast = document.getElementById('toast');
 let menuOpen = false;
+let names = new Map(); // kept after someone leaves, so results still show who they were
 let overAt = -1e9; // when the current game ended
 let scene = null; // the 3D table; stays null if this device cannot draw it
 let socket, state = null, seat = read(sessionStorage), selected = null, clockEnd = 0, retry = 0, toastTimer;
@@ -85,6 +86,8 @@ function receive(message) {
     remember({ room: message.room, token: message.token });
   } else if (message.type === 'state') {
     const old = state?.game;
+    if (state?.room !== message.room) names = new Map();
+    for (const p of message.players) names.set(p.id, p.name);
     announce(state, message);
     if (old && old.phase !== 'over' && message.game?.phase === 'over') overAt = performance.now();
     if (!message.game) menuOpen = false;
@@ -182,7 +185,7 @@ function lobby() {
       button('leave', 'ออกจากห้อง', () => send({ type: 'leave' }))));
 }
 
-const nameOf = (id) => (id === state.you ? 'คุณ' : state.players.find((p) => p.id === id)?.name ?? 'ผู้เล่นที่ออกไปแล้ว');
+const nameOf = (id) => (id === state.you ? 'คุณ' : names.get(id) ?? 'ผู้เล่นที่ออกไปแล้ว');
 
 function playSelected(target) {
   send({ type: 'play', card: selected, target });

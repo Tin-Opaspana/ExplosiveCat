@@ -660,7 +660,7 @@ export function createScene(cards, viewCard) {
           if (e.card === 'gulp') flexAndPoint(e.player, e.target, delay + 0.4);
           if (e.lost) fly(e.lost, above(e.target, 1.6), DISCARD_SPOT, delay + 0.35, () => addToDiscard(e.lost));
         } else if (e.type === 'draw') {
-          fly(null, DECK_SPOT, above(e.player, 1.4), delay);
+          fly(e.card ?? null, DECK_SPOT, above(e.player, 1.4), delay);
         } else if (e.type === 'find') {
           animate(0.01, () => {}, () => takeFromDiscard(next.discardTop), delay + 0.6);
           fly(e.card, DISCARD_SPOT, above(e.player, 1.4), delay + 0.6);

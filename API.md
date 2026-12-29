@@ -69,13 +69,13 @@ game      null in the lobby, otherwise:
   peeked        cards seen with ส่องไฟฉาย this turn, top first, or null.
                 This is what you saw then; it does not change after a swap
   canPeek       whether ส่องไฟฉาย can be played now
-  players       [{id, alive, shield, owes, handCount}]. owes is 3 after หนูจั่วการ์ด, else 0. shield is true until ร่มกันพลุ is used.
+  players       [{id, alive, shield, owes, handCount}]. owes is 3 after หนูจั่วการ์ด, else 0. shield is how many ร่มกันพลุ they hold; these are not in hand or handCount.
                 Screens show it as a card, but hand and handCount do not include it
   winners       player ids
   logCount      total events so far this game, to tell which log entries are new
   log           last 12 events:
                 {type:"play", player, card, target?, lost?, dropped?}
-                {type:"draw", player}
+                {type:"draw", player, card?}   card is "shield" when they drew ร่มกันพลุ, else absent
                 {type:"find", player, card}   started a turn with no cards and
                                               picked this up from the discard pile
                 {type:"boom", player}     drew พลุแตก, still has a shield

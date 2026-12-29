@@ -218,6 +218,24 @@ export function createScene(drawings, names) {
   const discard = new THREE.Group();
   scene.add(discard);
 
+  // Three little stars circle the head of a dizzy rat
+  const stars = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3;
+    stars.add(mesh(new THREE.OctahedronGeometry(0.11), new THREE.MeshBasicMaterial({ color: '#ffd24a' }), [Math.sin(a) * 0.55, 0, Math.cos(a) * 0.55]));
+  }
+  stars.visible = false;
+  scene.add(stars);
+
+  // Someone took a card from the pile, so show the new top card
+  function takeFromDiscard(top) {
+    const pile = discard.children;
+    if (pile.length) discard.remove(pile[pile.length - 1]);
+    if (!top) return;
+    if (pile.length) discard.remove(pile[pile.length - 1]);
+    addToDiscard(top);
+  }
+
   function addToDiscard(id) {
     const n = discard.children.length;
     const card = makeCard(id);
@@ -437,6 +455,9 @@ export function createScene(drawings, names) {
           if (e.lost) fly(e.lost, above(e.target, 1.6), DISCARD_SPOT, delay + 0.35, () => addToDiscard(e.lost));
         } else if (e.type === 'draw') {
           fly(null, DECK_SPOT, above(e.player, 1.4), delay);
+        } else if (e.type === 'find') {
+          animate(0.01, () => {}, () => takeFromDiscard(next.discardTop), delay + 0.6);
+          fly(e.card, DISCARD_SPOT, above(e.player, 1.4), delay + 0.6);
         } else if (e.type === 'boom') {
           fly('boom', DECK_SPOT, above(e.player, 1.4), delay);
         } else if (e.type === 'shield') {
@@ -537,6 +558,11 @@ export function createScene(drawings, names) {
       const hop = seat === now && !calm.matches ? Math.abs(Math.sin(clock * 4)) * 0.14 : 0;
       seat.rat.position.y = 0.56 + hop;
       seat.hat.position.y = 1.9 + hop;
+    }
+    stars.visible = Boolean(now && game.dizzy && !now.gone);
+    if (stars.visible) {
+      stars.position.set(now.group.position.x, 2.65, now.group.position.z);
+      if (!calm.matches) stars.rotation.y = clock * 4;
     }
     renderer.render(scene, camera);
     for (const [tag, at] of pins) {

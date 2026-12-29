@@ -19,9 +19,9 @@ test('deck sizes follow RULES.md for 2-6 players', () => {
   for (let n = 2; n <= 6; n++) {
     const game = g.createGame(ids(n));
     const all = [...game.deck, ...game.players.flatMap((p) => p.hand)];
-    assert.equal(all.length, (n === 2 ? 34 : 42) + n - 1);
+    assert.equal(all.length, 42 + n - 1);
     assert.equal(count(game.deck, 'boom'), n - 1);
-    assert.equal(count(all, 'reverse'), n === 2 ? 0 : 8);
+    assert.equal(count(all, 'reverse'), 8);
     assert.ok(game.players.every((p) => p.hand.length === 3 && !p.hand.includes('boom') && p.shield));
   }
   assert.throws(() => g.createGame(ids(1)), code('player_count'));
@@ -54,6 +54,29 @@ test('reverse changes who goes next', () => {
   g.play(game, 'p1', 'reverse');
   g.draw(game, 'p1');
   assert.equal(g.currentPlayer(game).id, 'p3');
+});
+
+test('reverse makes the next player dizzy for one turn', () => {
+  const game = setup({ n: 2, hands: [['reverse', 'swap'], ['swap']], deck: ['peek', 'peek', 'peek', 'peek'] });
+  g.play(game, 'p1', 'reverse');
+  assert.equal(g.viewFor(game, 'p1').dizzy, false);
+  g.draw(game, 'p1');
+  assert.equal(g.currentPlayer(game).id, 'p2');
+  assert.equal(g.viewFor(game, 'p2').dizzy, true);
+  assert.throws(() => g.play(game, 'p2', 'swap'), code('wrong_phase'));
+  g.draw(game, 'p2');
+  assert.equal(game.phase, 'play');
+  assert.equal(game.dizzy, false);
+});
+
+test('an empty hand picks up one discarded card at the start of a turn', () => {
+  const game = setup({ hands: [['swap'], [], ['peek']], deck: ['peek', 'recall', 'peek'] });
+  g.play(game, 'p1', 'swap');
+  g.draw(game, 'p1');
+  assert.deepEqual(game.players[1].hand, ['swap']);
+  assert.deepEqual(game.discard, []);
+  assert.deepEqual(game.log.at(-1), { type: 'find', player: 'p2', card: 'swap' });
+  assert.equal(game.phase, 'play');
 });
 
 test('recall discards one card, and is spent on an empty hand', () => {

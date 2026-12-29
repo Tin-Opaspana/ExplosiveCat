@@ -60,6 +60,8 @@ game      null in the lobby, otherwise:
   discardTop    card id or null
   discardCount  number
   fromBottom    true if this turn draws from the bottom
+  dizzy         true if the current player was spun by หมุนชิงช้ากลับ. Their turn
+                starts in "draw" and they cannot play a card
   hand          your cards
   peeked        cards seen with ส่องไฟฉาย this turn, top first, or null.
                 This is what you saw then; it does not change after a swap
@@ -70,6 +72,8 @@ game      null in the lobby, otherwise:
   log           last 12 events:
                 {type:"play", player, card, target?, lost?}
                 {type:"draw", player}
+                {type:"find", player, card}   started a turn with no cards and
+                                              picked this up from the discard pile
                 {type:"boom", player}     drew พลุแตก, still has a shield
                 {type:"shield", player}   used it
                 {type:"out", player}

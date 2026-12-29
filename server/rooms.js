@@ -110,15 +110,17 @@ export function createRooms({ turnMs = 30_000, abandonMs = 300_000, maxRooms = 5
 
   function act(room, player, action) {
     const game = room.game ?? fail('not_started', 'เกมยังไม่เริ่ม');
-    const phase = game.phase;
+    const step = stepOf(game);
     action(game, player.id);
-    afterMove(room, phase);
+    afterMove(room, step);
   }
 
-  function afterMove(room, oldPhase) {
+  // A dizzy player goes straight to 'draw', so the phase alone cannot mark a new step.
+  const stepOf = (game) => `${game.turn}:${game.phase}`;
+
+  function afterMove(room, oldStep) {
     // The clock covers a whole phase, so using ส่องไฟฉาย does not add time.
-    // The phase changes at every step of a turn, so a change marks every new clock.
-    if (room.game.phase !== oldPhase) restartTimer(room);
+    if (stepOf(room.game) !== oldStep) restartTimer(room);
     watchAbandoned(room);
     broadcast(room);
   }
@@ -128,9 +130,9 @@ export function createRooms({ turnMs = 30_000, abandonMs = 300_000, maxRooms = 5
     if (room.game.phase === 'over') return;
     room.deadline = Date.now() + turnMs;
     room.turnTimer = setTimeout(() => {
-      const phase = room.game.phase;
+      const step = stepOf(room.game);
       rules.timeout(room.game);
-      afterMove(room, phase);
+      afterMove(room, step);
     }, turnMs);
   }
 

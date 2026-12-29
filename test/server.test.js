@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { startServer } from '../server/index.js';
+import * as rules from '../server/game.js';
 
 async function connect(port) {
   const ws = new WebSocket(`ws://localhost:${port}/ws`);
@@ -109,4 +110,20 @@ test('pages are compressed only for clients that accept it', async (t) => {
     assert.equal(res.headers.get('content-encoding'), expected);
     assert.match(await res.text(), /<!doctype html>/);
   }
+});
+
+test('a dizzy player gets a full new clock', async (t) => {
+  const { server, a } = await table(t, { turnMs: 1000 });
+  a.send({ type: 'start' });
+  const { game } = await a.next((m) => m.type === 'state' && m.game);
+  const room = server.lobby.rooms.get(a.seat.room);
+  const [now] = room.players.filter((p) => p.id === game.turn);
+  room.game.players.find((p) => p.id === now.id).hand = ['reverse'];
+  room.game.deck.unshift('swap');
+  server.lobby.act(room, now, (g, id) => rules.play(g, id, 'reverse'));
+  await new Promise((r) => setTimeout(r, 500));
+  server.lobby.act(room, now, rules.draw);
+  const next = await a.next((m) => m.type === 'state' && m.game?.dizzy);
+  assert.equal(next.game.phase, 'draw');
+  assert.ok(next.msLeft > 900);
 });

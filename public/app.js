@@ -8,7 +8,7 @@ const CARDS = {
     '<path d="M5 26h16v16H5zM5 34h16M27 6h16v16H27zM27 14h16"/><path d="M6 19q1-9 12-9m-4-4 4 4-4 4M42 29q-1 9-12 9m4 4-4-4 4-4"/>'],
   shortcut: ['มุดใต้ถุน', 'ตานี้จั่วจากล่างสุดแทนบนสุด',
     '<path d="M4 14h40M9 14v28M39 14v28M4 14l8-8h24l8 8"/><path d="M24 20v16m-7-7 7 7 7-7"/>'],
-  reverse: ['หมุนชิงช้ากลับ', 'กลับทิศการเดินตา',
+  reverse: ['หมุนชิงช้ากลับ', 'กลับทิศ และหนูตัวถัดไปเวียนหัว ลงไพ่ไม่ได้ 1 ตา',
     '<circle cx="24" cy="22" r="14"/><path d="M24 8v28M10 22h28M24 22l-9 21h18z"/><path d="M4 12l5 5 4-6"/>'],
   recall: ['ชนถาดหก', 'เลือกหนู 1 ตัว สุ่มทิ้งไพ่ในมือเขา 1 ใบ',
     '<path d="M6 22 40 10M12 20l3 7M34 12l4 7"/><circle cx="14" cy="36" r="4"/><circle cx="27" cy="31" r="4"/><path d="M34 38h8"/>'],
@@ -134,6 +134,35 @@ function render() {
   tick();
 }
 
+// A real <dialog>, outside #app, so a new state from the server never closes it.
+const guide = document.createElement('dialog');
+guide.className = 'guide';
+guide.setAttribute('aria-label', 'วิธีเล่น');
+document.body.append(guide);
+const guideButton = () => button('guide', 'วิธีเล่น', () => { guide.showModal(); guide.scrollTop = 0; });
+guide.addEventListener('click', (e) => { if (e.target === guide) guide.close(); });
+{
+  const list = (tag, ...items) => h(tag, {}, items.map((text) => h('li', {}, text)));
+  guide.append(h('div', {},
+    h('h2', {}, 'วิธีเล่นหนูพลุแตก'),
+    h('p', {}, 'เป็นหนูตัวสุดท้ายที่ยังนั่งอยู่บนเก้าอี้ ทุกตัวเริ่มด้วยไพ่ 3 ใบที่ไม่มีพลุแตกแน่นอน และร่มกันพลุ 1 คัน'),
+    h('h3', {}, 'ตาของคุณ'),
+    list('ol', 'ลงไพ่ 1 ใบ หรือกดข้ามไปจั่ว', 'จั่วไพ่ 1 ใบ แล้วตาถัดไปเริ่มทันที'),
+    h('h3', {}, 'ถ้าจั่วโดนพลุแตก'),
+    list('ul', 'ยังมีร่ม: กดใช้ร่มกันพลุเพื่อรอด พลุกลับเข้ากองแล้วสับใหม่ทั้งกอง ใช้ได้ครั้งเดียวต่อเกม',
+      'ไม่มีร่มแล้ว: ลอยขึ้นฟ้าและตกรอบ'),
+    h('h3', {}, 'ไพ่แต่ละแบบ'),
+    h('dl', {}, Object.entries(CARDS).filter(([id]) => id !== 'boom').flatMap(([, [name, does]]) => [h('dt', {}, name), h('dd', {}, does)])),
+    h('h3', {}, 'เรื่องที่ควรรู้'),
+    list('ul', 'ใช้ส่องไฟฉายได้ครั้งเดียวต่อตา ใบที่ลงต่อต้องเป็นไพ่แบบอื่น',
+      'ไพ่ที่หล่นจากชนถาดหกจะหงายให้ทุกคนเห็น ถ้าชนหนูที่ไม่มีไพ่จะเสียไพ่เปล่า',
+      'ชนถาดหกทำให้ร่มหายไม่ได้',
+      'ถ้าเริ่มตาโดยไม่มีไพ่ในมือ จะได้ไพ่สุ่ม 1 ใบจากกองทิ้ง',
+      'มีเวลาลงไพ่ 30 วินาที และจั่วอีก 30 วินาที ส่องไฟฉายไม่เพิ่มเวลา ถ้าหมดเวลาระบบจะทำให้เอง',
+      'ถ้าหลุด ที่นั่งยังอยู่ กลับเข้ามาเล่นต่อได้'),
+    button('guide-close', 'เข้าใจแล้ว', () => guide.close(), { class: 'btn main' })));
+}
+
 function home() {
   let saved = '';
   try { saved = localStorage.getItem('nuu-phlu-taek-name') ?? ''; } catch { /* no storage */ }
@@ -162,7 +191,8 @@ function home() {
     h('label', {}, 'ชื่อของคุณ', name),
     button('create', 'สร้างห้องใหม่', () => go({ type: 'create' }), { class: 'btn main' }),
     h('div', { class: 'join' }, h('label', {}, 'รหัสห้อง', room),
-      h('button', { class: 'btn', 'data-key': 'join' }, 'เข้าห้อง'))));
+      h('button', { class: 'btn', 'data-key': 'join' }, 'เข้าห้อง')),
+    guideButton()));
 }
 
 function lobby() {
@@ -182,6 +212,7 @@ function lobby() {
         ? button('start', ready ? 'เริ่มเกม' : 'รอผู้เล่นอีกอย่างน้อย 1 คน', () => send({ type: 'start' }),
           { class: 'btn main', disabled: !ready })
         : h('p', {}, `รอ ${host.name} เริ่มเกม`),
+      guideButton(),
       button('leave', 'ออกจากห้อง', () => send({ type: 'leave' }))));
 }
 
@@ -228,7 +259,7 @@ function table() {
     hint = 'หนูตัวสุดท้ายที่ยังนั่งอยู่บนเก้าอี้';
   } else if (!mine) {
     title = `ตาของ ${nameOf(game.turn)}`;
-    hint = alive ? { play: 'กำลังเลือกไพ่', draw: 'กำลังจะจั่ว', boom: 'จั่วโดนพลุแตก กำลังกางร่ม' }[game.phase] : 'คุณลอยขึ้นฟ้าไปแล้ว ดูต่อได้';
+    hint = alive ? { play: 'กำลังเลือกไพ่', draw: game.dizzy ? 'เวียนหัว ลงไพ่ไม่ได้' : 'กำลังจะจั่ว', boom: 'จั่วโดนพลุแตก กำลังกางร่ม' }[game.phase] : 'คุณลอยขึ้นฟ้าไปแล้ว ดูต่อได้';
   } else if (game.phase === 'boom') {
     title = 'โดนพลุแตก!';
     hint = 'ใช้ร่มกันพลุเพื่อรอด พลุจะกลับเข้ากองแล้วสับใหม่ทั้งกอง';
@@ -239,8 +270,8 @@ function table() {
     title = 'ตาของคุณ';
     hint = game.peeked ? 'ลงไพ่อื่นได้อีก 1 ใบ หรือข้ามไปจั่ว' : 'ลงไพ่ 1 ใบ หรือข้ามไปจั่ว';
   } else {
-    title = 'จั่วไพ่';
-    hint = game.fromBottom ? 'ตานี้จั่วจากล่างสุด' : 'จั่วจากบนสุด';
+    title = game.dizzy ? 'คุณเวียนหัว!' : 'จั่วไพ่';
+    hint = game.dizzy ? 'ตานี้ลงไพ่ไม่ได้ ต้องจั่วจากบนสุด' : game.fromBottom ? 'ตานี้จั่วจากล่างสุด' : 'จั่วจากบนสุด';
   }
 
   const isHost = state.players.find((p) => p.host)?.id === you;
@@ -268,7 +299,7 @@ function table() {
     h('ol', {}, game.peeked.map((c) => h('li', {}, cardName(c)))));
   const log = h('ul', { class: 'log' }, [...game.log].reverse().map((e) => h('li', {}, describe(e))));
   const buttons = actions.length > 0 && h('div', { class: 'actions row' }, actions);
-  const tools = h('div', { class: 'tools' },
+  const tools = h('div', { class: 'tools' }, guideButton(),
     button('mute', isMuted() ? 'เปิดเสียง' : 'ปิดเสียง', () => { toggleMute(); render(); }),
     document.fullscreenEnabled && button('full', document.fullscreenElement ? 'ย่อจอ' : 'เต็มจอ', () => {
       if (document.fullscreenElement) document.exitFullscreen();
@@ -328,7 +359,8 @@ function announce(old, next) {
     } else if (e.type === 'out') {
       play('draw', delay);
       play('out', delay + 0.6);
-    } else if (e.type === 'win') play('win', delay + 2);
+    } else if (e.type === 'find') play('find', delay + 0.4);
+    else if (e.type === 'win') play('win', delay + 2);
     else {
       play('draw', delay);
       if (e.type === 'boom') play('boom', delay + 0.5);
@@ -343,6 +375,7 @@ function describe(e) {
   if (e.type === 'win') return `${e.players.map(nameOf).join(' และ ')} ชนะ`;
   const who = nameOf(e.player);
   if (e.type === 'draw') return `${who} จั่วไพ่อย่างปลอดภัย`;
+  if (e.type === 'find') return `${who} ไม่มีไพ่ในมือ เก็บ${cardName(e.card)}จากกองทิ้ง`;
   if (e.type === 'boom') return `${who} จั่วโดนพลุแตก แต่ยังมีร่ม`;
   if (e.type === 'shield') return `${who} ใช้ร่มกันพลุ แล้วสับกองจั่วใหม่`;
   if (e.type === 'out') return `${who} จั่วโดนพลุแตก ลอยขึ้นฟ้าไปแล้ว`;

@@ -11,6 +11,7 @@ const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/scene.js': ['scene.js', 'text/javascript; charset=utf-8'],
+  '/sound.js': ['sound.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/vendor/three.module.js': ['../node_modules/three/build/three.module.js', 'text/javascript; charset=utf-8'],
   '/vendor/three.core.js': ['../node_modules/three/build/three.core.js', 'text/javascript; charset=utf-8'],
@@ -84,6 +85,7 @@ export function startServer({ port = 3000, ...options } = {}) {
           case 'play': lobby.act(room, player, (g, id) => rules.play(g, id, msg.card, msg.target)); break;
           case 'pass': lobby.act(room, player, rules.pass); break;
           case 'draw': lobby.act(room, player, rules.draw); break;
+          case 'shield': lobby.act(room, player, rules.shield); break;
           case 'leave':
             lobby.leave(room, player);
             seat = null;

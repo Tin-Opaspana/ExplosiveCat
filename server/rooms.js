@@ -117,7 +117,7 @@ export function createRooms({ turnMs = 30_000, abandonMs = 300_000, maxRooms = 5
 
   function afterMove(room, oldPhase) {
     // The clock covers a whole phase, so using ส่องไฟฉาย does not add time.
-    // Turns always pass through 'draw', so a phase change marks every new clock.
+    // The phase changes at every step of a turn, so a change marks every new clock.
     if (room.game.phase !== oldPhase) restartTimer(room);
     watchAbandoned(room);
     broadcast(room);

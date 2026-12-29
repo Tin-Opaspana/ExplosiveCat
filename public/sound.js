@@ -161,10 +161,10 @@ async function playClip(id) {
 export async function callout(name, id, target, delay = 0) {
   if (muted || context?.state !== 'running') return;
   const mine = ++current;
+  hush(); // the new card's effect should not play under the old callout
   const stale = () => muted || mine !== current;
   const [start] = await Promise.all([playClip(id), wait(delay * 1000)]);
   if (stale()) return;
-  hush();
   await sayName(name);
   if (stale() || !start) return;
   await start();

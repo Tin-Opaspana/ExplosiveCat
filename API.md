@@ -72,7 +72,6 @@ game      null in the lobby, otherwise:
   canPeek       whether ส่องไฟฉาย can be played now
   players       [{id, alive, owes, handCount}]. owes is 3 after หนูจั่วการ์ด, else 0. handCount includes ร่มกันพลุ
   shields       how many ร่มกันพลุ you hold. Nobody else is told. They are not listed in `hand`
-                Screens show it as a card, but hand and handCount do not include it
   winners       player ids
   logCount      total events so far this game, to tell which log entries are new
   log           last 12 events:

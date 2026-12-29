@@ -1,5 +1,5 @@
 // Draws whatever the server's newest `state` says. See API.md.
-import { isMuted, play, speak, toggleMute } from '/sound.js';
+import { callout, isMuted, play, toggleMute } from '/sound.js';
 
 const CARDS = {
   peek: ['ส่องไฟฉาย', 'แอบดู 2 ใบบนสุด แล้วลงไพ่อื่นได้อีก 1 ใบ',
@@ -160,6 +160,7 @@ guide.addEventListener('click', (e) => { if (e.target === guide) guide.close(); 
       'ถ้าเริ่มตาโดยไม่มีไพ่ในมือ จะได้ไพ่สุ่ม 1 ใบจากกองทิ้ง',
       'มีเวลาลงไพ่ 30 วินาที และจั่วอีก 30 วินาที ส่องไฟฉายไม่เพิ่มเวลา ถ้าหมดเวลาระบบจะทำให้เอง',
       'ถ้าหลุด ที่นั่งยังอยู่ กลับเข้ามาเล่นต่อได้'),
+    h('p', { class: 'credit' }, 'เสียงพากย์ไพ่สร้างด้วย ElevenLabs'),
     button('guide-close', 'เข้าใจแล้ว', () => guide.close(), { class: 'btn main' })));
 }
 
@@ -351,11 +352,11 @@ function announce(old, next) {
     if (e.type === 'play') {
       play('card', delay);
       play(e.card, delay + 0.15);
-      speak(`${called(e.player)} ใช้งาน ${cardName(e.card)}${e.target ? ` ใส่ ${called(e.target)}` : ''}`);
+      callout(called(e.player), e.card, e.target && called(e.target), delay + 0.75);
     } else if (e.type === 'shield') {
       play('shield', delay);
       play('shuffle', delay + 1.05);
-      speak(`${called(e.player)} ใช้งาน ร่มกันพลุ`);
+      callout(called(e.player), 'shield', null, delay + 1.8);
     } else if (e.type === 'out') {
       play('draw', delay);
       play('out', delay + 0.6);

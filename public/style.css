@@ -133,3 +133,4 @@ button.seat, .stage button.seat { pointer-events: auto; min-height: 44px; backgr
   .hand { grid-template-columns: 1fr 1fr; }
   .dock .card { flex-basis: 5.4rem; }
 }
+.guide .credit { margin-top: 1rem; font-size: .8125rem; }

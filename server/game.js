@@ -18,7 +18,7 @@ export class RuleError extends Error {
   }
 }
 
-function shuffle(cards, rand) {
+export function shuffle(cards, rand = randomInt) {
   for (let i = cards.length - 1; i > 0; i--) {
     const j = rand(i + 1);
     [cards[i], cards[j]] = [cards[j], cards[i]];

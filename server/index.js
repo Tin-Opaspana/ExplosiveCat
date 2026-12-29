@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { createRooms } from './rooms.js';
@@ -32,12 +32,14 @@ export function startServer({ port = 3000, ...options } = {}) {
     const file = Object.hasOwn(FILES, path) && FILES[path];
     try {
       if (!file) throw new Error('not found');
-      const body = await load(path, file);
+      const zipped = await load(path, file);
+      const gzip = /\bgzip\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/i.test(req.headers['accept-encoding'] ?? '');
       res.writeHead(200, {
         'content-type': file[1],
-        'content-encoding': 'gzip',
+        ...(gzip && { 'content-encoding': 'gzip' }),
+        vary: 'accept-encoding',
         'cache-control': path.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache',
-      }).end(body);
+      }).end(gzip ? zipped : gunzipSync(zipped));
     } catch {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('ไม่พบหน้านี้');
     }

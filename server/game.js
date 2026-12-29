@@ -1,12 +1,14 @@
 // Game rules only: no network, no timers. RULES.md is the source of truth.
 import { randomInt } from 'node:crypto';
 
-export const COMMANDS = { peek: 10, swap: 8, shortcut: 8, reverse: 8, recall: 8 };
+export const COMMANDS = { peek: 10, swap: 8, shortcut: 8, reverse: 8, recall: 8, cheese: 3, gulp: 4 };
 export const BOOM = 'boom';
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 const HAND_SIZE = 3;
 const PEEK_COUNT = 2;
+const GULP_COUNT = 3;
+const NEEDS_TARGET = ['recall', 'cheese', 'gulp'];
 
 export class RuleError extends Error {
   constructor(code, message) {
@@ -32,7 +34,7 @@ export function createGame(playerIds, rand = randomInt) {
   const commands = Object.entries(COMMANDS)
     .flatMap(([card, count]) => Array(count).fill(card));
   shuffle(commands, rand);
-  const players = playerIds.map((id) => ({ id, hand: commands.splice(0, HAND_SIZE), alive: true, shield: true }));
+  const players = playerIds.map((id) => ({ id, hand: commands.splice(0, HAND_SIZE), alive: true, shield: true, owes: 0 }));
   // deck[0] is the top card.
   const deck = shuffle([...commands, ...Array(n - 1).fill(BOOM)], rand);
   const game = {
@@ -43,6 +45,7 @@ export function createGame(playerIds, rand = randomInt) {
     phase: 'play', // play -> draw -> (boom, if a shield can save you) -> next player ... -> over
     spin: false, // หมุนชิงช้ากลับ was used, so the next player will be dizzy
     dizzy: false, // the current player may only draw
+    drawsLeft: 1, // cards the current player still has to draw
     winners: [],
     log: [],
   };
@@ -57,6 +60,8 @@ function resetTurn(game) {
   game.peeked = null;
   game.fromBottom = false;
   const me = currentPlayer(game);
+  game.drawsLeft = me.owes || 1;
+  me.owes = 0;
   if (!me.hand.length && game.discard.length) {
     const [card] = game.discard.splice(game.rand(game.discard.length), 1);
     me.hand.push(card);
@@ -82,7 +87,7 @@ export function play(game, id, card, targetId) {
     throw new RuleError('second_peek', 'ใช้ส่องไฟฉายได้ครั้งเดียวต่อตา');
   }
   let target;
-  if (card === 'recall') {
+  if (NEEDS_TARGET.includes(card)) {
     target = game.players.find((p) => p.id === targetId && p.alive && p.id !== id);
     if (!target) throw new RuleError('bad_target', 'ต้องเลือกผู้เล่นอื่นที่ยังอยู่');
   }
@@ -91,6 +96,7 @@ export function play(game, id, card, targetId) {
   me.hand.splice(index, 1);
   game.discard.push(card);
   const entry = { type: 'play', player: id, card };
+  if (target) entry.target = target.id;
 
   if (card === 'peek') {
     game.peeked = game.deck.slice(0, PEEK_COUNT);
@@ -102,12 +108,17 @@ export function play(game, id, card, targetId) {
     game.direction *= -1;
     game.spin = true;
   } else if (card === 'recall') {
-    entry.target = target.id;
     entry.lost = null;
     if (target.hand.length) {
       [entry.lost] = target.hand.splice(game.rand(target.hand.length), 1);
       game.discard.push(entry.lost);
     }
+  }
+  if (card === 'cheese') {
+    entry.dropped = target.hand.splice(0);
+    game.discard.push(...entry.dropped);
+  } else if (card === 'gulp') {
+    target.owes = GULP_COUNT; // using it twice on one rat does not add up
   }
   game.log.push(entry);
   if (card !== 'peek') game.phase = 'draw';
@@ -145,6 +156,7 @@ export function draw(game, id) {
   } else {
     me.hand.push(card);
     game.log.push({ type: 'draw', player: id });
+    if (--game.drawsLeft > 0) return;
   }
   nextTurn(game);
 }
@@ -195,10 +207,11 @@ export function viewFor(game, id) {
     discardCount: game.discard.length,
     fromBottom: game.fromBottom,
     dizzy: game.dizzy,
+    drawsLeft: game.drawsLeft,
     hand: me ? [...me.hand] : [],
     peeked: myTurn && game.peeked ? [...game.peeked] : null,
     canPeek: myTurn && game.phase === 'play' && !game.peeked,
-    players: game.players.map((p) => ({ id: p.id, alive: p.alive, shield: p.shield, handCount: p.hand.length })),
+    players: game.players.map((p) => ({ id: p.id, alive: p.alive, shield: p.shield, owes: p.owes, handCount: p.hand.length })),
     winners: game.winners,
     logCount: game.log.length,
     log: game.log.slice(-12),

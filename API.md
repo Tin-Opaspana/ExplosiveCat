@@ -15,6 +15,8 @@ How the screens talk to the server. Rules are in `RULES.md`; if they disagree, `
 | `shortcut` | มุดใต้ถุน |
 | `reverse` | หมุนชิงช้ากลับ |
 | `recall` | ชนถาดหก |
+| `cheese` | ปาชีส |
+| `gulp` | หนูจั่วการ์ด |
 | `boom` | พลุแตก (only ever appears in `peeked`) |
 
 ## Client to server
@@ -25,7 +27,7 @@ How the screens talk to the server. Rules are in `RULES.md`; if they disagree, `
 | `{type:"join", room, name}` | Enter a room that has not started |
 | `{type:"rejoin", room, token}` | Take your seat back after a disconnect |
 | `{type:"start"}` | Host only. Needs 2-6 connected players; offline players are removed. Also starts a rematch |
-| `{type:"play", card, target?}` | Your turn, phase `play`. `target` is a player id, for `recall` only |
+| `{type:"play", card, target?}` | Your turn, phase `play`. `target` is a player id, for `recall`, `cheese` and `gulp` |
 | `{type:"pass"}` | Your turn, phase `play`. Moves on to `draw` |
 | `{type:"draw"}` | Your turn, phase `draw` |
 | `{type:"shield"}` | Your turn, phase `boom`. Uses ร่มกันพลุ; the firework goes back and the whole deck is shuffled |
@@ -62,15 +64,17 @@ game      null in the lobby, otherwise:
   fromBottom    true if this turn draws from the bottom
   dizzy         true if the current player was spun by หมุนชิงช้ากลับ. Their turn
                 starts in "draw" and they cannot play a card
+  drawsLeft     cards the current player still has to draw this turn
   hand          your cards
   peeked        cards seen with ส่องไฟฉาย this turn, top first, or null.
                 This is what you saw then; it does not change after a swap
   canPeek       whether ส่องไฟฉาย can be played now
-  players       [{id, alive, shield, handCount}]. shield is true until ร่มกันพลุ is used
+  players       [{id, alive, shield, owes, handCount}]. owes is 3 after หนูจั่วการ์ด, else 0. shield is true until ร่มกันพลุ is used.
+                Screens show it as a card, but hand and handCount do not include it
   winners       player ids
   logCount      total events so far this game, to tell which log entries are new
   log           last 12 events:
-                {type:"play", player, card, target?, lost?}
+                {type:"play", player, card, target?, lost?, dropped?}
                 {type:"draw", player}
                 {type:"find", player, card}   started a turn with no cards and
                                               picked this up from the discard pile

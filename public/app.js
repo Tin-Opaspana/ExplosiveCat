@@ -355,7 +355,7 @@ function announce(old, next) {
     } else if (e.type === 'shield') {
       play('shield', delay);
       play('shuffle', delay + 1.05);
-      speak(`${called(e.player)} ใช้งาน ร่มกันพลุ`, delay + 1.1);
+      speak(`${called(e.player)} ใช้งาน ร่มกันพลุ`, delay + 1.8);
     } else if (e.type === 'out') {
       play('draw', delay);
       play('out', delay + 0.6);

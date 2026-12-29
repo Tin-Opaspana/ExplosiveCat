@@ -104,7 +104,7 @@ export function createRooms({ turnMs = 30_000, scenes = SCENES, abandonMs = 300_
     if (hostOf(room) !== player) fail('not_host', 'เฉพาะหัวหน้าห้องที่เริ่มเกมได้');
     if (room.game && room.game.phase !== 'over') fail('started', 'เกมเริ่มไปแล้ว');
     const online = room.players.filter((p) => p.send);
-    const game = rules.createGame(online.map((p) => p.id));
+    const game = rules.createGame(rules.shuffle(online.map((p) => p.id))); // new seats every game; room order still decides the host
     room.players = online;
     room.game = game;
     room.busyUntil = 0;

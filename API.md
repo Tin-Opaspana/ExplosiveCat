@@ -50,7 +50,7 @@ How the screens talk to the server. Rules are in `RULES.md`; if they disagree, `
 ```
 room      room code
 you       your player id
-players   [{id, name, connected, host}] in seat order
+players   [{id, name, connected, host}] in the order they joined
 msLeft    milliseconds left in this phase, or null. Starts after the scene, so it can pass 30 s
 lockMs    milliseconds until the current scene ends; moves before that get the error `busy`
 game      null in the lobby, otherwise:
@@ -70,7 +70,7 @@ game      null in the lobby, otherwise:
   peeked        cards seen with ส่องไฟฉาย this turn, top first, or null.
                 This is what you saw then; it does not change after a swap
   canPeek       whether ส่องไฟฉาย can be played now
-  players       [{id, alive, owes, handCount}]. owes is 3 after หนูจั่วการ์ด, else 0. handCount includes ร่มกันพลุ
+  players       [{id, alive, owes, handCount}] in seat order, new every game. owes is 3 after หนูจั่วการ์ด, else 0. handCount includes ร่มกันพลุ
   shields       how many ร่มกันพลุ you hold. Nobody else is told. They are not listed in `hand`
   winners       player ids
   logCount      total events so far this game, to tell which log entries are new

@@ -145,3 +145,24 @@ test('nobody can move while a scene plays, and the clock starts after it', async
   server.lobby.act(room, now, rules.draw);
   assert.equal((await a.next(type('state'))).lockMs, 0);
 });
+
+test('seats are shuffled every game, but the host stays the same', async (t) => {
+  const { server, a, b } = await table(t);
+  const c = await connect(server.port);
+  c.send({ type: 'join', room: a.seat.room, name: 'ซี' });
+  await c.next(type('joined'));
+  const room = server.lobby.rooms.get(a.seat.room);
+  const host = room.players[0];
+  const orders = new Set();
+  for (let i = 0; i < 60; i++) {
+    server.lobby.start(room, host);
+    const seats = room.game.players.map((p) => p.id);
+    assert.deepEqual([...seats].sort(), ['p1', 'p2', 'p3']);
+    orders.add(seats.join());
+    room.game.phase = 'over';
+  }
+  assert.ok(orders.size > 3);
+  assert.equal(room.players[0], host);
+  b.send({ type: 'start' });
+  assert.equal((await b.next(type('error'))).code, 'not_host');
+});

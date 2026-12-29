@@ -19,8 +19,8 @@ test('deck sizes follow RULES.md for 2-6 players', () => {
   for (let n = 2; n <= 6; n++) {
     const game = g.createGame(ids(n));
     const all = [...game.deck, ...game.players.flatMap((p) => p.hand)];
-    assert.equal(all.length, 49 + n - 1 + n);
-    assert.equal(count(game.deck, 'shield'), n);
+    assert.equal(all.length, 49 + n - 1 + Math.ceil(n / 2));
+    assert.equal(count(game.deck, 'shield'), Math.ceil(n / 2));
     assert.equal(count(game.deck, 'boom'), n - 1);
     assert.equal(count(all, 'reverse'), 8);
     assert.ok(game.players.every((p) => p.hand.length === 3 && !p.hand.includes('boom') && !p.hand.includes('shield') && p.shield === 1));
@@ -126,7 +126,7 @@ test('a shield saves you once, then the whole deck is shuffled', () => {
   g.shield(game, 'p1');
   assert.deepEqual(game.deck, ['recall', 'reverse', 'boom', 'boom', 'swap']);
   assert.deepEqual(game.players[0].hand, ['peek']);
-  assert.equal(g.viewFor(game, 'p2').players[0].shield, 0);
+  assert.equal(g.viewFor(game, 'p1').shields, 0);
   assert.equal(g.currentPlayer(game).id, 'p2');
 
   game.turn = 0;
@@ -183,14 +183,19 @@ test('3000 random games always end with exactly one winner', () => {
   }
 });
 
-test('cheese drops every card except the shield', () => {
+test('cheese drops every card, umbrellas too, and one may be picked up again', () => {
   const game = setup({ hands: [['cheese'], ['peek', 'swap']], deck: ['swap', 'swap', 'swap'], shields: true });
   assert.throws(() => g.play(game, 'p1', 'cheese', 'p1'), code('bad_target'));
   g.play(game, 'p1', 'cheese', 'p2');
   assert.deepEqual(game.players[1].hand, []);
-  assert.equal(game.players[1].shield, 1);
-  assert.deepEqual(game.discard, ['cheese', 'peek', 'swap']);
-  assert.deepEqual(game.log.at(-1).dropped, ['peek', 'swap']);
+  assert.equal(game.players[1].shield, 0);
+  assert.deepEqual(game.discard, ['cheese', 'peek', 'swap', 'shield']);
+  assert.deepEqual(game.log.at(-1).dropped, ['peek', 'swap', 'shield']);
+  game.rand = () => 3;
+  g.draw(game, 'p1');
+  assert.deepEqual(game.players[1].hand, []);
+  assert.equal(g.viewFor(game, 'p2').shields, 1);
+  assert.equal(game.log.at(-1).card, 'shield');
 });
 
 test('gulp makes the target draw three on their next turn only', () => {
@@ -224,17 +229,18 @@ test('a shield ends a triple draw early', () => {
   assert.equal(game.drawsLeft, 1);
 });
 
-test('umbrellas drawn from the deck are kept apart from the hand and add up', () => {
+test('umbrellas drawn from the deck add up, and only their owner knows', () => {
   const game = setup({ n: 2, hands: [['peek'], ['cheese']], deck: ['shield', 'swap', 'boom', 'boom', 'peek'], shields: true });
   g.pass(game, 'p1');
   g.draw(game, 'p1');
   assert.deepEqual(game.players[0].hand, ['peek']);
   assert.equal(game.players[0].shield, 2);
   assert.deepEqual(game.log.at(-1), { type: 'draw', player: 'p1', card: 'shield' });
-  g.play(game, 'p2', 'cheese', 'p1');
+  assert.equal(g.viewFor(game, 'p1').log.at(-1).card, 'shield');
+  assert.ok(!JSON.stringify(g.viewFor(game, 'p2').log).includes('shield'));
+  assert.equal(g.viewFor(game, 'p2').players[0].handCount, 3);
+  g.pass(game, 'p2');
   g.draw(game, 'p2');
-  assert.deepEqual(g.viewFor(game, 'p2').log.at(-1).card ?? null, game.log.at(-1).card ?? null);
-  assert.equal(game.players[0].shield, 2);
   g.pass(game, 'p1');
   g.draw(game, 'p1');
   g.shield(game, 'p1');

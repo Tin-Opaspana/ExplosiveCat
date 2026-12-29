@@ -5,7 +5,10 @@ import * as rules from './game.js';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0, 1
 const fail = (code, message) => { throw new rules.RuleError(code, message); };
 
-export function createRooms({ turnMs = 30_000, abandonMs = 300_000, maxRooms = 500 } = {}) {
+// How long each scene runs on screen, voice included. Nobody can move until it ends.
+export const SCENES = { boom: 2600, shield: 2600, out: 5600, cheese: 5600, gulp: 4500 };
+
+export function createRooms({ turnMs = 30_000, scenes = SCENES, abandonMs = 300_000, maxRooms = 500 } = {}) {
   const rooms = new Map();
 
   function cleanName(name) {
@@ -28,7 +31,7 @@ export function createRooms({ turnMs = 30_000, abandonMs = 300_000, maxRooms = 5
     let code;
     do code = Array.from({ length: 5 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
     while (rooms.has(code));
-    const room = { code, players: [], nextId: 0, game: null, turnTimer: null, abandonTimer: null, deadline: 0 };
+    const room = { code, players: [], nextId: 0, game: null, turnTimer: null, abandonTimer: null, deadline: 0, busyUntil: 0 };
     rooms.set(code, room);
     return { room, player: addPlayer(room, safeName, send) };
   }
@@ -104,23 +107,29 @@ export function createRooms({ turnMs = 30_000, abandonMs = 300_000, maxRooms = 5
     const game = rules.createGame(online.map((p) => p.id));
     room.players = online;
     room.game = game;
+    room.busyUntil = 0;
     restartTimer(room);
     broadcast(room);
   }
 
   function act(room, player, action) {
     const game = room.game ?? fail('not_started', 'เกมยังไม่เริ่ม');
-    const step = stepOf(game);
-    action(game, player.id);
-    afterMove(room, step);
+    if (Date.now() < room.busyUntil) fail('busy', 'รอให้ฉากจบก่อน');
+    move(room, () => action(game, player.id));
   }
 
   // A dizzy player goes straight to 'draw', so the phase alone cannot mark a new step.
   const stepOf = (game) => `${game.turn}:${game.phase}:${game.drawsLeft}`;
 
-  function afterMove(room, oldStep) {
+  function move(room, change) {
+    const { game } = room;
+    const oldStep = stepOf(game);
+    const seen = game.log.length;
+    change();
+    const length = Math.max(0, ...game.log.slice(seen).map((e) => scenes[e.type === 'play' ? e.card : e.type] ?? 0));
+    if (length) room.busyUntil = Date.now() + length;
     // The clock covers a whole phase, so using ส่องไฟฉาย does not add time.
-    if (stepOf(room.game) !== oldStep) restartTimer(room);
+    if (stepOf(game) !== oldStep) restartTimer(room);
     watchAbandoned(room);
     broadcast(room);
   }
@@ -128,12 +137,11 @@ export function createRooms({ turnMs = 30_000, abandonMs = 300_000, maxRooms = 5
   function restartTimer(room) {
     clearTimeout(room.turnTimer);
     if (room.game.phase === 'over') return;
-    room.deadline = Date.now() + turnMs;
+    // The clock starts when the scene ends.
+    room.deadline = Math.max(Date.now(), room.busyUntil) + turnMs;
     room.turnTimer = setTimeout(() => {
-      const step = stepOf(room.game);
-      rules.timeout(room.game);
-      afterMove(room, step);
-    }, turnMs);
+      move(room, () => rules.timeout(room.game));
+    }, room.deadline - Date.now());
   }
 
   function broadcast(room) {
@@ -148,6 +156,7 @@ export function createRooms({ turnMs = 30_000, abandonMs = 300_000, maxRooms = 5
         you: p.id,
         players,
         msLeft: room.game && room.game.phase !== 'over' ? Math.max(0, room.deadline - Date.now()) : null,
+        lockMs: Math.max(0, room.busyUntil - Date.now()),
         game: room.game && rules.viewFor(room.game, p.id),
       });
     }

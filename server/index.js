@@ -17,7 +17,7 @@ const FILES = {
   '/vendor/three.module.js': ['../node_modules/three/build/three.module.js', 'text/javascript; charset=utf-8'],
   '/vendor/three.core.js': ['../node_modules/three/build/three.core.js', 'text/javascript; charset=utf-8'],
 };
-for (const id of ['peek', 'swap', 'shortcut', 'reverse', 'recall', 'cheese', 'gulp', 'shield']) {
+for (const id of ['cheese', 'gulp', 'shield']) {
   FILES[`/voice/${id}.mp3`] = [`voice/${id}.mp3`, 'audio/mpeg'];
 }
 const packed = new Map(); // the 3D library is large and never changes while running

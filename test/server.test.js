@@ -79,7 +79,7 @@ test('a player can reconnect to the same seat and hand', async (t) => {
 });
 
 test('timeouts play the whole game to a winner', async (t) => {
-  const { a } = await table(t, { turnMs: 5 });
+  const { a } = await table(t, { turnMs: 5, scenes: {} });
   a.send({ type: 'start' });
   const end = await a.next((m) => m.type === 'state' && m.game?.phase === 'over');
   assert.equal(end.game.winners.length, 1);
@@ -126,4 +126,22 @@ test('a dizzy player gets a full new clock', async (t) => {
   const next = await a.next((m) => m.type === 'state' && m.game?.dizzy);
   assert.equal(next.game.phase, 'draw');
   assert.ok(next.msLeft > 900);
+});
+
+test('nobody can move while a scene plays, and the clock starts after it', async (t) => {
+  const { server, a } = await table(t, { turnMs: 1000, scenes: { cheese: 200 } });
+  a.send({ type: 'start' });
+  const { game } = await a.next((m) => m.type === 'state' && m.game);
+  const room = server.lobby.rooms.get(a.seat.room);
+  const now = room.players.find((p) => p.id === game.turn);
+  const other = room.players.find((p) => p.id !== game.turn);
+  room.game.players.find((p) => p.id === now.id).hand = ['cheese'];
+  room.game.deck.unshift('swap');
+  server.lobby.act(room, now, (g, id) => rules.play(g, id, 'cheese', other.id));
+  const seen = await a.next((m) => m.type === 'state' && m.lockMs > 0);
+  assert.ok(seen.lockMs <= 200 && seen.msLeft > 1100);
+  assert.throws(() => server.lobby.act(room, now, rules.draw), (e) => e.code === 'busy');
+  await new Promise((r) => setTimeout(r, 230));
+  server.lobby.act(room, now, rules.draw);
+  assert.equal((await a.next(type('state'))).lockMs, 0);
 });

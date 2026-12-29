@@ -37,7 +37,7 @@ export function createGame(playerIds, rand = randomInt) {
   shuffle(commands, rand);
   const players = playerIds.map((id) => ({ id, hand: commands.splice(0, HAND_SIZE), alive: true, shield: 1, owes: 0 }));
   // deck[0] is the top card.
-  const deck = shuffle([...commands, ...Array(n - 1).fill(BOOM), ...Array(n).fill(SHIELD)], rand);
+  const deck = shuffle([...commands, ...Array(n - 1).fill(BOOM), ...Array(Math.ceil(n / 2)).fill(SHIELD)], rand);
   const game = {
     players, deck, rand,
     discard: [],
@@ -65,7 +65,8 @@ function resetTurn(game) {
   me.owes = 0;
   if (!me.hand.length && game.discard.length) {
     const [card] = game.discard.splice(game.rand(game.discard.length), 1);
-    me.hand.push(card);
+    if (card === SHIELD) me.shield++;
+    else me.hand.push(card);
     game.log.push({ type: 'find', player: me.id, card });
   }
 }
@@ -116,7 +117,8 @@ export function play(game, id, card, targetId) {
     }
   }
   if (card === 'cheese') {
-    entry.dropped = target.hand.splice(0);
+    entry.dropped = [...target.hand.splice(0), ...Array(target.shield).fill(SHIELD)];
+    target.shield = 0;
     game.discard.push(...entry.dropped);
   } else if (card === 'gulp') {
     target.owes = GULP_COUNT; // using it twice on one rat does not add up
@@ -157,7 +159,7 @@ export function draw(game, id) {
   } else {
     const entry = { type: 'draw', player: id };
     if (card === SHIELD) {
-      // Umbrellas are counted apart from the hand, so no card can knock them away.
+      // Umbrellas are counted apart from the hand, because they cannot be played on a turn.
       me.shield++;
       entry.card = SHIELD;
     } else me.hand.push(card);
@@ -215,11 +217,13 @@ export function viewFor(game, id) {
     dizzy: game.dizzy,
     drawsLeft: game.drawsLeft,
     hand: me ? [...me.hand] : [],
+    shields: me?.shield ?? 0,
     peeked: myTurn && game.peeked ? [...game.peeked] : null,
     canPeek: myTurn && game.phase === 'play' && !game.peeked,
-    players: game.players.map((p) => ({ id: p.id, alive: p.alive, shield: p.shield, owes: p.owes, handCount: p.hand.length })),
+    players: game.players.map((p) => ({ id: p.id, alive: p.alive, owes: p.owes, handCount: p.hand.length + p.shield })),
     winners: game.winners,
     logCount: game.log.length,
-    log: game.log.slice(-12),
+    // Only the player who drew an umbrella may know it.
+    log: game.log.slice(-12).map((e) => (e.type === 'draw' && e.player !== id ? { type: 'draw', player: e.player } : e)),
   };
 }

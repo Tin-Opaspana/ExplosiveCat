@@ -51,7 +51,8 @@ How the screens talk to the server. Rules are in `RULES.md`; if they disagree, `
 room      room code
 you       your player id
 players   [{id, name, connected, host}] in seat order
-msLeft    milliseconds left in this phase, or null
+msLeft    milliseconds left in this phase, or null. Starts after the scene, so it can pass 30 s
+lockMs    milliseconds until the current scene ends; moves before that get the error `busy`
 game      null in the lobby, otherwise:
   phase         "play" | "draw" | "boom" | "over". "boom" means the current player drew
                 พลุแตก and still has ร่มกันพลุ to use. If time runs out it is used for them
@@ -69,13 +70,13 @@ game      null in the lobby, otherwise:
   peeked        cards seen with ส่องไฟฉาย this turn, top first, or null.
                 This is what you saw then; it does not change after a swap
   canPeek       whether ส่องไฟฉาย can be played now
-  players       [{id, alive, shield, owes, handCount}]. owes is 3 after หนูจั่วการ์ด, else 0. shield is how many ร่มกันพลุ they hold; these are not in hand or handCount.
-                Screens show it as a card, but hand and handCount do not include it
+  players       [{id, alive, owes, handCount}]. owes is 3 after หนูจั่วการ์ด, else 0. handCount includes ร่มกันพลุ
+  shields       how many ร่มกันพลุ you hold. Nobody else is told. They are not listed in `hand`
   winners       player ids
   logCount      total events so far this game, to tell which log entries are new
   log           last 12 events:
                 {type:"play", player, card, target?, lost?, dropped?}
-                {type:"draw", player, card?}   card is "shield" when they drew ร่มกันพลุ, else absent
+                {type:"draw", player, card?}   card is "shield" only when you drew ร่มกันพลุ, else absent
                 {type:"find", player, card}   started a turn with no cards and
                                               picked this up from the discard pile
                 {type:"boom", player}     drew พลุแตก, still has a shield

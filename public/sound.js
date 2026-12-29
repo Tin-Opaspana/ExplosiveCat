@@ -64,6 +64,7 @@ const SOUNDS = {
   shortcut: (t) => { tone(t, 760, 140, 0.45, 0.25, 'sine'); noise(t + 0.1, 400, 200, 0.35, 0.25); },
   reverse: (t) => { for (let i = 0; i < 7; i++) tone(t + i * 0.065, 900 - i * 85, 860 - i * 85, 0.06, 0.2, 'square'); },
   recall: (t) => { for (const [d, f] of [[0, 1500], [0.07, 2100], [0.13, 1250], [0.22, 1800], [0.33, 1000]]) tone(t + d, f, f * 0.9, 0.16, 0.18); },
+  find: (t) => { noise(t, 900, 2600, 0.2, 0.3); tone(t + 0.15, 520, 780, 0.2, 0.25); },
   boom: (t) => { noise(t, 5000, 8000, 0.9, 0.25, 'highpass'); for (const d of [0, 0.2, 0.4, 0.6]) tone(t + d, 880, 700, 0.12, 0.2, 'square'); },
   shield: (t) => { tone(t, 220, 900, 0.16, 0.4); noise(t + 0.42, 900, 90, 0.5, 0.6, 'lowpass'); },
   shuffle: (t) => { for (let i = 0; i < 12; i++) noise(t + i * 0.055, 2600, 1500, 0.05, 0.3); },

@@ -30,7 +30,6 @@ export function createGame(playerIds, rand = randomInt) {
     throw new RuleError('player_count', 'ต้องมีผู้เล่น 2–6 คน');
   }
   const commands = Object.entries(COMMANDS)
-    .filter(([card]) => !(n === 2 && card === 'reverse'))
     .flatMap(([card, count]) => Array(count).fill(card));
   shuffle(commands, rand);
   const players = playerIds.map((id) => ({ id, hand: commands.splice(0, HAND_SIZE), alive: true, shield: true }));
@@ -42,6 +41,8 @@ export function createGame(playerIds, rand = randomInt) {
     turn: rand(n),
     direction: 1,
     phase: 'play', // play -> draw -> (boom, if a shield can save you) -> next player ... -> over
+    spin: false, // หมุนชิงช้ากลับ was used, so the next player will be dizzy
+    dizzy: false, // the current player may only draw
     winners: [],
     log: [],
   };
@@ -50,9 +51,17 @@ export function createGame(playerIds, rand = randomInt) {
 }
 
 function resetTurn(game) {
-  game.phase = 'play';
+  game.dizzy = game.spin;
+  game.spin = false;
+  game.phase = game.dizzy ? 'draw' : 'play';
   game.peeked = null;
   game.fromBottom = false;
+  const me = currentPlayer(game);
+  if (!me.hand.length && game.discard.length) {
+    const [card] = game.discard.splice(game.rand(game.discard.length), 1);
+    me.hand.push(card);
+    game.log.push({ type: 'find', player: me.id, card });
+  }
 }
 
 const alive = (game) => game.players.filter((p) => p.alive);
@@ -91,6 +100,7 @@ export function play(game, id, card, targetId) {
     game.fromBottom = true;
   } else if (card === 'reverse') {
     game.direction *= -1;
+    game.spin = true;
   } else if (card === 'recall') {
     entry.target = target.id;
     entry.lost = null;
@@ -184,6 +194,7 @@ export function viewFor(game, id) {
     discardTop: game.discard.at(-1) ?? null,
     discardCount: game.discard.length,
     fromBottom: game.fromBottom,
+    dizzy: game.dizzy,
     hand: me ? [...me.hand] : [],
     peeked: myTurn && game.peeked ? [...game.peeked] : null,
     canPeek: myTurn && game.phase === 'play' && !game.peeked,

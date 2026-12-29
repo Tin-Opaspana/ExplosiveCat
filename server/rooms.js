@@ -116,7 +116,7 @@ export function createRooms({ turnMs = 30_000, abandonMs = 300_000, maxRooms = 5
   }
 
   // A dizzy player goes straight to 'draw', so the phase alone cannot mark a new step.
-  const stepOf = (game) => `${game.turn}:${game.phase}`;
+  const stepOf = (game) => `${game.turn}:${game.phase}:${game.drawsLeft}`;
 
   function afterMove(room, oldStep) {
     // The clock covers a whole phase, so using ส่องไฟฉาย does not add time.

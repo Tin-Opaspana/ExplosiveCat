@@ -100,6 +100,16 @@ ${rat({ at: [112, 186], size: 0.95, fur: '#8d86ad', eyes: 'dizzy', mouth: 'wobbl
   recall: ['ชนถาดหก', 'เลือกหนู 1 ตัว สุ่มทิ้งไพ่ในมือเขา 1 ใบ',
     `<path d="M0 0h224v240H0z" fill="#ffc7a1"/><circle cx="116" cy="70" r="74" fill="#ffdcc0"/>${floor('#f0683c')}${rat({ at: [54, 182], size: 0.9, turn: 10, fur: '#d9b04f', eyes: 'happy', mouth: 'open', left: [-34, 10], right: [56, -12], cap: hat('bucket', '#5cc7b0'), tail: -1 })}${rat({ at: [168, 184], size: 0.9, turn: 9, fur: '#a9735f', eyes: 'shock', mouth: 'open', left: [-42, -58], right: [38, -62] })}
 <path d="M104 118l-8-14M96 128l-16-4" stroke="#e5472f" stroke-width="6" stroke-linecap="round"/><g transform="translate(146 74) rotate(-20)"><ellipse rx="50" ry="13" fill="#c9d3da" ${LINE}/><ellipse cy="-2" rx="37" ry="7" fill="#eef3f5"/></g>${ball(100, 44)}${ball(134, 26)}${ball(172, 24)}${ball(204, 48)}${back(54, 44, -22)}`, '#ffc7a1'],
+  cheese: ['ปาชีส', 'ปาชีสล่อหนู 1 ตัว มันวิ่งไปกินแล้วทำไพ่หล่นหมดมือ เหลือแค่ร่ม',
+    `<path d="M0 0h224v240H0z" fill="#8fd0ea"/><circle cx="176" cy="52" r="70" fill="#b9e4f5"/>${floor('#8fae5d')}<g stroke="#fffdf8" stroke-width="6" stroke-linecap="round"><path d="M8 146h26M2 166h22M10 186h18"/></g>
+${back(28, 48, -28)}${back(76, 30, 14)}${back(52, 96, 40)}${back(112, 70, -12)}
+<g transform="translate(182 168)"><path d="M-36 22V-8L30-38V22z" fill="#ffd24a" ${LINE}/><path d="M-36-8 30-38 34-26-36 2z" fill="#ffe99a" ${LINE}/><g fill="#e8a92c" stroke="${INK}" stroke-width="2"><circle cx="-16" cy="12" r="6"/><circle cx="10" cy="4" r="8"/><circle cx="18" cy="-16" r="5"/></g></g>${star(204, 104, 9, '#fffdf8')}${star(160, 112, 7, '#fffdf8')}
+${rat({ at: [92, 180], size: 0.94, turn: 16, fur: '#d9b04f', eyes: 'happy', mouth: 'open', left: [40, -14], right: [58, -22], tail: -1 })}`, '#8fd0ea'],
+  gulp: ['หนูจั่วการ์ด', 'เลือกหนู 1 ตัว ตาหน้ามันต้องจั่ว 3 ใบรวด',
+    `<path d="M0 0h224v240H0z" fill="#c6b5ee"/>${rays(112, 70, 0, 240, 14, ['#d6c9f5', '#b8a4e8'])}${floor('#7a5fc0')}
+${rat({ at: [112, 188], fur: '#a9b4c2', eyes: 'shock', mouth: 'open', left: [-58, -34], right: [58, -34] })}
+<g transform="translate(52 66) scale(1.35)">${back(0, 0, -20)}</g><g transform="translate(112 48) scale(1.35)">${back(0, 0, 3)}</g><g transform="translate(172 66) scale(1.35)">${back(0, 0, 21)}</g>
+<g stroke="${INK}" stroke-width="5" stroke-linecap="round"><path d="M24 14v16M84 4v8M140 4v8M200 14v16"/></g>`, '#c6b5ee'],
   shield: ['ร่มกันพลุ', 'ใช้ตอนจั่วโดนพลุแตกเพื่อรอด 1 ครั้ง พลุกลับเข้ากองแล้วสับใหม่',
     `<path d="M0 0h224v240H0z" fill="#1d5a63"/><circle cx="112" cy="150" r="104" fill="#2b7a7d"/>${burst(30, 34, 24, '#ffd24a')}${burst(194, 30, 26, '#f27ba5')}${burst(112, 14, 18, '#fffdf8')}${star(16, 82, 7, '#ffd24a')}${star(208, 84, 7, '#f27ba5')}${floor('#5cc7b0')}
 ${umbrella(112, 114, 92)}${rat({ at: [112, 194], size: 0.86, fur: '#b8c2cf', eyes: 'happy', left: [-34, 8], right: [2, 2] })}`, '#5cc7b0'],
@@ -107,4 +117,6 @@ ${umbrella(112, 114, 92)}${rat({ at: [112, 194], size: 0.86, fur: '#b8c2cf', eye
     `<path d="M0 0h224v240H0z" fill="#3a1030"/>${rays(112, 116, 10, 200, 16, ['#e5472f', '#f0883c'])}<g ${LINE}><polygon points="${Array.from({ length: 28 }, (_, i) => { const a = (i * Math.PI) / 14; const d = i % 2 ? 68 : 104; return `${(112 + Math.cos(a) * d).toFixed(1)},${(116 + Math.sin(a) * d).toFixed(1)}`; }).join(' ')}" fill="#ffd24a"/></g><polygon points="${Array.from({ length: 24 }, (_, i) => { const a = (i * Math.PI) / 12; const d = i % 2 ? 52 : 76; return `${(112 + Math.cos(a) * d).toFixed(1)},${(116 + Math.sin(a) * d).toFixed(1)}`; }).join(' ')}" fill="#fffdf8"/>
 ${burst(28, 30, 24, '#fffdf8')}${burst(198, 32, 22, '#ffd24a')}${burst(24, 206, 20, '#ffd24a')}${burst(202, 208, 22, '#fffdf8')}${rat({ at: [112, 146], turn: -12, fur: '#d9b04f', eyes: 'shock', mouth: 'open', left: [-56, -36], right: [56, -40] })}`, '#e5472f'],
 };
+// Cards played on another rat
+export const NEEDS_TARGET = ['recall', 'cheese', 'gulp'];
 export const PICTURE_BOX = '0 0 224 240';

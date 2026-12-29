@@ -96,6 +96,8 @@ const LEVELS = {
   recall: 6.3,
   find: 7.0,
   boom: 4.8,
+  cheese: 5.0,
+  gulp: 4.0,
   shield: 8.3,
   shuffle: 13.6,
   out: 2.0,
@@ -112,6 +114,21 @@ const SOUNDS = {
   shortcut: (t) => { tone(t, 760, 140, 0.45, 0.25, 'sine'); noise(t + 0.1, 400, 200, 0.35, 0.25); },
   reverse: (t) => { for (let i = 0; i < 7; i++) tone(t + i * 0.065, 900 - i * 85, 860 - i * 85, 0.06, 0.2, 'square'); },
   recall: (t) => { for (const [d, f] of [[0, 1500], [0.07, 2100], [0.13, 1250], [0.22, 1800], [0.33, 1000]]) tone(t + d, f, f * 0.9, 0.16, 0.18); },
+  // Timed to the scenes in scene.js
+  cheese: (t) => {
+    noise(t + 0.75, 500, 2600, 0.3, 0.3);
+    tone(t + 0.95, 500, 1500, 0.22, 0.18, 'sine');
+    for (let i = 0; i < 12; i++) tone(t + 1.65 + i * 0.065, i % 2 ? 900 : 700, 500, 0.045, 0.16, 'square');
+    for (let i = 0; i < 8; i++) noise(t + 2.5 + i * 0.17, 1900, 800, 0.07, 0.34);
+    for (let i = 0; i < 5; i++) tone(t + 3.95 + i * 0.17, 110, 70, 0.1, 0.3, 'sine');
+    tone(t + 4.5, 150, 72, 0.42, 0.24, 'sawtooth');
+  },
+  gulp: (t) => {
+    for (const d of [0.65, 1.1]) tone(t + d, 160, 420, 0.28, 0.24, 'sawtooth');
+    noise(t + 1.85, 900, 60, 0.45, 0.8, 'lowpass');
+    tone(t + 1.85, 120, 42, 0.4, 0.6, 'sine');
+    for (const [d, f] of [[2.35, 294], [2.55, 294], [2.75, 196]]) tone(t + d, f, f * 0.96, 0.2, 0.22, 'square');
+  },
   find: (t) => { noise(t, 900, 2600, 0.2, 0.3); tone(t + 0.15, 520, 780, 0.2, 0.25); },
   boom: (t) => {
     noise(t, 2600, 70, 1.3, 0.3, 'lowpass');

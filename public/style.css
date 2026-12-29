@@ -161,3 +161,5 @@ button.seat, .stage button.seat { pointer-events: auto; min-height: 44px; backgr
 @keyframes slam { from { scale: 0; rotate: -25deg; } }
 @keyframes spark { from { transform: rotate(var(--a)) translateX(0) scale(.3); opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) scale(1.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .grand .rays, .grand .big, .grand strong { animation: none; } .grand i { display: none; } }
+.bubble { position: absolute; left: 0; top: 0; z-index: 2; padding: .2rem 1rem; border: 3px solid var(--night); border-radius: 1.4rem; background: var(--paper); color: var(--night); font: 700 1.25rem/1.8 var(--hand); white-space: nowrap; pointer-events: none; }
+.bubble[hidden] { display: none; }

@@ -10,12 +10,12 @@ How the screens talk to the server. Rules are in `RULES.md`; if they disagree, `
 
 | id | Card |
 |---|---|
-| `peek` | ช่องมองหมอก |
-| `swap` | สลับตราไปรษณีย์ |
-| `shortcut` | ตราทางลัด |
-| `reverse` | กลับเส้นทาง |
-| `recall` | เรียกคืนซอง |
-| `dark` | แสงดับ (only ever appears in `peeked`) |
+| `peek` | ส่องไฟฉาย |
+| `swap` | สลับลัง |
+| `shortcut` | มุดใต้ถุน |
+| `reverse` | หมุนชิงช้ากลับ |
+| `recall` | ชนถาดหก |
+| `boom` | พลุแตก (only ever appears in `peeked`) |
 
 ## Client to server
 
@@ -28,6 +28,7 @@ How the screens talk to the server. Rules are in `RULES.md`; if they disagree, `
 | `{type:"play", card, target?}` | Your turn, phase `play`. `target` is a player id, for `recall` only |
 | `{type:"pass"}` | Your turn, phase `play`. Moves on to `draw` |
 | `{type:"draw"}` | Your turn, phase `draw` |
+| `{type:"ping"}` | Any time. No reply. Keeps a free host awake while friends are still joining |
 | `{type:"leave"}` | In the lobby or after a game |
 
 ## Server to client
@@ -53,16 +54,17 @@ game      null in the lobby, otherwise:
   turn          player id, or null when over
   direction     1 or -1
   deckCount     cards left to draw
-  darkLeft      แสงดับ cards still in the deck
+  boomLeft      พลุแตก cards still in the deck
   discardTop    card id or null
   discardCount  number
   fromBottom    true if this turn draws from the bottom
   hand          your cards
-  peeked        cards seen with ช่องมองหมอก this turn, top first, or null.
+  peeked        cards seen with ส่องไฟฉาย this turn, top first, or null.
                 This is what you saw then; it does not change after a swap
-  canPeek       whether ช่องมองหมอก can be played now
+  canPeek       whether ส่องไฟฉาย can be played now
   players       [{id, alive, handCount}]
   winners       player ids
+  logCount      total events so far this game, to tell which log entries are new
   log           last 12 events:
                 {type:"play", player, card, target?, lost?}
                 {type:"draw", player}

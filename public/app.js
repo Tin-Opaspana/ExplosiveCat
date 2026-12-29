@@ -1,33 +1,34 @@
 // Draws whatever the server's newest `state` says. See API.md.
 const CARDS = {
-  peek: ['ช่องมองหมอก', 'แอบดู 2 ใบบนสุด แล้วลงไพ่อื่นได้อีก 1 ใบ',
-    '<circle cx="24" cy="24" r="17"/><path d="M8 27q8-6 16 0t16 0M11 34q7-5 13 0t13 0"/><circle cx="24" cy="17" r="4"/>'],
-  swap: ['สลับตราไปรษณีย์', 'สลับที่ไพ่ 2 ใบบนสุด โดยไม่เห็นหน้าไพ่',
-    '<path d="M6 8h18v18H6zM24 22h18v18H24z"/><path d="M30 8q9 0 9 8m-4-3 4 4 4-4M18 40q-9 0-9-8m4 3-4-4-4 4"/>'],
-  shortcut: ['ตราทางลัด', 'ตานี้จั่วจากล่างสุดแทนบนสุด',
-    '<path d="M8 8h32M8 15h32M8 22h32"/><path d="M24 22v18m-7-7 7 7 7-7"/>'],
-  reverse: ['กลับเส้นทาง', 'กลับทิศการเดินตา',
-    '<path d="M40 16H12q-5 0-5 8t5 8h26"/><path d="m31 25 8 7-8 8"/><circle cx="40" cy="16" r="3"/>'],
-  recall: ['เรียกคืนซอง', 'เลือกผู้เล่น 1 คน สุ่มทิ้งไพ่ในมือเขา 1 ใบ',
-    '<path d="M5 14h30v22H5zM5 14l15 12 15-12"/><path d="M43 8v18m-5-5 5 5 5-5"/>'],
-  dark: ['แสงดับ', 'ผู้จั่วตกรอบทันที',
-    '<path d="M15 16h18l4 24H11zM18 16a6 6 0 0 1 12 0"/><path d="m19 24 10 10m0-10L19 34"/>'],
+  peek: ['ส่องไฟฉาย', 'แอบดู 2 ใบบนสุด แล้วลงไพ่อื่นได้อีก 1 ใบ',
+    '<path d="M5 19h15l8-6v22l-8-6H5z"/><path d="M34 24h9M33 15l7-5M33 33l7 5"/>'],
+  swap: ['สลับลัง', 'สลับที่ไพ่ 2 ใบบนสุด โดยไม่เห็นหน้าไพ่',
+    '<path d="M5 26h16v16H5zM5 34h16M27 6h16v16H27zM27 14h16"/><path d="M6 19q1-9 12-9m-4-4 4 4-4 4M42 29q-1 9-12 9m4 4-4-4 4-4"/>'],
+  shortcut: ['มุดใต้ถุน', 'ตานี้จั่วจากล่างสุดแทนบนสุด',
+    '<path d="M4 14h40M9 14v28M39 14v28M4 14l8-8h24l8 8"/><path d="M24 20v16m-7-7 7 7 7-7"/>'],
+  reverse: ['หมุนชิงช้ากลับ', 'กลับทิศการเดินตา',
+    '<circle cx="24" cy="22" r="14"/><path d="M24 8v28M10 22h28M24 22l-9 21h18z"/><path d="M4 12l5 5 4-6"/>'],
+  recall: ['ชนถาดหก', 'เลือกหนู 1 ตัว สุ่มทิ้งไพ่ในมือเขา 1 ใบ',
+    '<path d="M6 22 40 10M12 20l3 7M34 12l4 7"/><circle cx="14" cy="36" r="4"/><circle cx="27" cy="31" r="4"/><path d="M34 38h8"/>'],
+  boom: ['พลุแตก', 'ถูกยิงขึ้นฟ้าและตกรอบทันที',
+    '<path d="M24 4v10M24 34v10M4 24h10M34 24h10M10 10l7 7M31 31l7 7M38 10l-7 7M17 31l-7 7"/><circle cx="24" cy="24" r="4"/>'],
 };
 const cardName = (id) => CARDS[id][0];
 
 const app = document.getElementById('app');
 const toast = document.getElementById('toast');
+let scene = null; // the 3D table; stays null if this device cannot draw it
 let socket, state = null, seat = read(sessionStorage), selected = null, clockEnd = 0, retry = 0, toastTimer;
 
 function read(store) {
-  try { return JSON.parse(store.getItem('lostlight-seat')); } catch { return null; }
+  try { return JSON.parse(store.getItem('nuu-phlu-taek-seat')); } catch { return null; }
 }
 function remember(value) {
   seat = value;
   for (const store of [sessionStorage, localStorage]) {
     try {
-      if (value) store.setItem('lostlight-seat', JSON.stringify(value));
-      else store.removeItem('lostlight-seat');
+      if (value) store.setItem('nuu-phlu-taek-seat', JSON.stringify(value));
+      else store.removeItem('nuu-phlu-taek-seat');
     } catch { /* private mode: the game still works, only reconnect is lost */ }
   }
 }
@@ -88,11 +89,12 @@ function receive(message) {
     render();
   } else if (message.type === 'error') {
     say(message.message);
-    if (['no_room', 'bad_token'].includes(message.code) && !state) { remember(null); render(); }
+    // Also covers a server restart, which loses every room.
+    if (['no_room', 'bad_token'].includes(message.code)) { remember(null); state = null; render(); }
   } else if (['left', 'closed', 'replaced'].includes(message.type)) {
     if (message.type === 'replaced') {
       seat = null; // the other window owns the seat now, so leave the saved copy alone
-      try { sessionStorage.removeItem('lostlight-seat'); } catch { /* nothing saved */ }
+      try { sessionStorage.removeItem('nuu-phlu-taek-seat'); } catch { /* nothing saved */ }
       say('ที่นั่งนี้ถูกเปิดในหน้าต่างอื่น');
     } else {
       remember(null);
@@ -100,6 +102,16 @@ function receive(message) {
     }
     state = null;
     render();
+  }
+}
+
+async function load3D() {
+  try {
+    const { createScene } = await import('/scene.js');
+    scene = createScene(Object.fromEntries(Object.entries(CARDS).map(([id, card]) => [id, card[2]])));
+    if (state?.game) render();
+  } catch (error) {
+    console.warn('3D is not available, using the flat table', error);
   }
 }
 
@@ -112,7 +124,7 @@ function render() {
 
 function home() {
   let saved = '';
-  try { saved = localStorage.getItem('lostlight-name') ?? ''; } catch { /* no storage */ }
+  try { saved = localStorage.getItem('nuu-phlu-taek-name') ?? ''; } catch { /* no storage */ }
   const name = h('input', { id: 'name', maxlength: 16, autocomplete: 'nickname', value: saved });
   const room = h('input', {
     id: 'room', maxlength: 5, autocomplete: 'off', autocapitalize: 'characters',
@@ -120,13 +132,13 @@ function home() {
   });
   const go = (message) => {
     if (!name.value.trim()) { say('กรุณาใส่ชื่อ'); name.focus(); return; }
-    try { localStorage.setItem('lostlight-name', name.value.trim()); } catch { /* no storage */ }
+    try { localStorage.setItem('nuu-phlu-taek-name', name.value.trim()); } catch { /* no storage */ }
     send({ ...message, name: name.value });
   };
   const last = !seat && read(localStorage);
   return h('section', { class: 'sheet' },
-    h('header', {}, h('h1', {}, 'หอจดหมายแสงหลง'),
-      h('p', {}, 'ส่งจดหมายข้ามทะเลหมอก และอย่าให้ตะเกียงของคุณดับ สำหรับ 2–6 คน')),
+    h('header', {}, h('h1', {}, 'หนูพลุแตก'),
+      h('p', {}, 'เปิดร้านพลุในงานวัดกับเพื่อน แล้วอย่าเป็นหนูที่ถูกยิงขึ้นฟ้า สำหรับ 2–6 คน')),
     h('form', {
       class: 'panel',
       onsubmit: (e) => { e.preventDefault(); go({ type: 'join', room: room.value }); },
@@ -146,7 +158,7 @@ function lobby() {
   const ready = state.players.filter((p) => p.connected).length >= 2;
   const link = `${location.origin}/?room=${state.room}`;
   return h('section', { class: 'sheet' },
-    h('header', {}, h('h1', {}, 'รอผู้ส่งจดหมาย')),
+    h('header', {}, h('h1', {}, 'รอเพื่อนหนู')),
     h('div', { class: 'panel' },
       h('div', {}, h('p', {}, 'รหัสห้อง'), h('p', { class: 'code' }, state.room)),
       button('copy', 'คัดลอกลิงก์ชวนเพื่อน', async () => {
@@ -175,30 +187,32 @@ function table() {
   const over = game.phase === 'over';
   const alive = game.players.find((p) => p.id === you)?.alive;
 
-  const lanterns = game.players.map((p) => {
+  const seats = game.players.map((p) => {
     const info = state.players.find((x) => x.id === p.id);
     const pick = choosing && p.alive && p.id !== you;
-    return h('li', { style: 'flex:1;min-width:0;display:flex' }, h(pick ? 'button' : 'div', {
+    return h(pick ? 'button' : 'div', {
       type: pick && 'button', 'data-key': `t-${p.id}`,
-      class: `lantern${p.alive ? '' : ' out'}${p.id === game.turn ? ' now' : ''}`,
+      class: `seat${p.alive ? '' : ' out'}${p.id === game.turn ? ' now' : ''}`,
       onclick: pick ? () => playSelected(p.id) : undefined,
     },
-    art('<circle class="glow" cx="24" cy="38" r="26" stroke="none"/><path d="M24 0v14M17 22a7 7 0 0 1 14 0"/><path class="glass" d="M14 22h20l4 30H10z"/><path class="flame" stroke="none" d="M24 28q7 9 0 17-7-8 0-17"/>', '0 0 48 56'),
     h('span', { class: 'name' }, nameOf(p.id)),
-    h('small', {}, p.alive ? `${p.handCount} ใบ` : 'ตกรอบ'),
-    info && !info.connected && h('small', {}, 'หลุด')));
+    h('small', {}, !p.alive ? 'ลอยไปแล้ว' : `${p.handCount} ใบ${info && !info.connected ? ' (หลุด)' : ''}`));
   });
+  const way = game.direction === 1 ? 'เดินตาตามเข็มนาฬิกา' : 'เดินตาทวนเข็มนาฬิกา';
+  const deckText = [h('span', { class: 'name' }, `กองจั่ว ${game.deckCount}`), h('small', {}, `พลุแตก ${game.boomLeft}`)];
+  const discardText = [h('span', { class: 'name' }, `กองทิ้ง ${game.discardCount}`),
+    h('small', {}, game.discardTop ? cardName(game.discardTop) : 'ว่าง')];
 
   let title, hint = '';
   if (over) {
     title = game.winners.includes(you) ? 'คุณชนะ' : `${game.winners.map(nameOf).join(' และ ')} ชนะ`;
-    hint = 'ตะเกียงดวงสุดท้ายยังส่องอยู่';
+    hint = 'หนูตัวสุดท้ายที่ยังนั่งอยู่บนเก้าอี้';
   } else if (!mine) {
     title = `ตาของ ${nameOf(game.turn)}`;
-    hint = alive ? (game.phase === 'play' ? 'กำลังเลือกไพ่' : 'กำลังจะจั่ว') : 'ตะเกียงของคุณดับแล้ว ดูต่อได้';
+    hint = alive ? (game.phase === 'play' ? 'กำลังเลือกไพ่' : 'กำลังจะจั่ว') : 'คุณลอยขึ้นฟ้าไปแล้ว ดูต่อได้';
   } else if (choosing) {
-    title = 'เลือกตะเกียงของผู้เล่น';
-    hint = 'แตะผู้เล่นที่จะให้ทิ้งไพ่';
+    title = 'เลือกหนูที่จะชน';
+    hint = 'แตะชื่อหนูที่จะให้ทำไพ่หล่น';
   } else if (game.phase === 'play') {
     title = 'ตาของคุณ';
     hint = game.peeked ? 'ลงไพ่อื่นได้อีก 1 ใบ หรือข้ามไปจั่ว' : 'ลงไพ่ 1 ใบ หรือข้ามไปจั่ว';
@@ -219,18 +233,23 @@ function table() {
     button('pass', 'ข้ามไปจั่ว', () => send({ type: 'pass' })),
   ] : mine ? [button('draw', 'จั่วไพ่', () => send({ type: 'draw' }), { class: 'btn main' })] : [];
 
+  const status = h('div', { class: 'status' }, h('h2', {}, title), h('p', {}, hint),
+    !over && h('div', { class: 'clock' }, h('i')),
+    actions.length > 0 && h('div', { class: 'actions row' }, actions));
+  if (scene) {
+    scene.update(state, {
+      seats: Object.fromEntries(game.players.map((p, i) => [p.id, seats[i]])),
+      deck: h('div', { class: 'seat corner left' }, deckText),
+      discard: h('div', { class: 'seat corner right' }, discardText),
+    });
+  }
+
   return h('div', {},
-    h('ul', { class: 'line' }, lanterns),
-    h('p', { class: 'way' }, game.direction === 1 ? 'เดินตาจากซ้ายไปขวา' : 'เดินตาจากขวาไปซ้าย'),
-    h('section', { class: 'table' },
-      h('div', { class: 'pile' }, h('div', { class: 'face back', style: 'color:#f2b632' }, art('<path d="M6 12h36v26H6zM6 12l18 15 18-15"/>')),
-        `กองจั่ว ${game.deckCount}`, h('br'), `แสงดับ ${game.darkLeft}`),
-      h('div', { class: 'status' }, h('h2', {}, title), h('p', {}, hint),
-        !over && h('div', { class: 'clock' }, h('i'))),
-      h('div', { class: 'pile' },
-        h('div', { class: `face ${game.discardTop ? `c-${game.discardTop}` : 'empty'}`, style: game.discardTop && 'background:var(--tint)' },
-          game.discardTop && art(CARDS[game.discardTop][2])),
-        `กองทิ้ง ${game.discardCount}`, h('br'), game.discardTop ? cardName(game.discardTop) : 'ว่าง')),
+    scene ? [scene.el, h('section', { class: 'table solo' }, status)] : [
+      h('div', { class: 'line' }, seats),
+      h('section', { class: 'table' }, h('div', { class: 'pile' }, deckText), status, h('div', { class: 'pile' }, discardText)),
+    ],
+    h('p', { class: 'way' }, way),
     game.peeked && h('section', { class: 'seen' }, h('p', {}, 'ไพ่บนสุดตอนที่คุณมอง (เห็นคนเดียว)'),
       h('ol', {}, game.peeked.map((c) => h('li', {}, cardName(c))))),
     alive && !over && h('section', {}, h('h2', {}, `ไพ่ในมือ ${game.hand.length} ใบ`),
@@ -240,7 +259,6 @@ function table() {
         disabled: !mine || game.phase !== 'play' || (c === 'peek' && !game.canPeek),
         onclick: () => { selected = selected === c ? null : c; render(); },
       }, art(CARDS[c][2]), h('span', { class: 'name' }, cardName(c)), h('span', {}, CARDS[c][1]))))),
-    actions.length > 0 && h('div', { class: 'actions row' }, actions),
     h('ul', { class: 'log' }, [...game.log].reverse().map((e) => h('li', {}, describe(e)))));
 }
 
@@ -248,9 +266,9 @@ function describe(e) {
   if (e.type === 'win') return `${e.players.map(nameOf).join(' และ ')} ชนะ`;
   const who = nameOf(e.player);
   if (e.type === 'draw') return `${who} จั่วไพ่อย่างปลอดภัย`;
-  if (e.type === 'out') return `${who} จั่วแสงดับและตกรอบ`;
+  if (e.type === 'out') return `${who} จั่วโดนพลุแตก ลอยขึ้นฟ้าไปแล้ว`;
   if (e.card !== 'recall') return `${who} ลง${cardName(e.card)}`;
-  return `${who} ลงเรียกคืนซองใส่ ${nameOf(e.target)} ${e.lost ? `ทิ้ง${cardName(e.lost)}` : 'แต่ไม่มีไพ่ในมือ'}`;
+  return `${who} ใช้ชนถาดหกใส่ ${nameOf(e.target)} ${e.lost ? `ทิ้ง${cardName(e.lost)}` : 'แต่ไม่มีไพ่ในมือ'}`;
 }
 
 function tick() {
@@ -261,6 +279,8 @@ function tick() {
   clock.classList.toggle('low', left < 8000);
 }
 setInterval(tick, 250);
+setInterval(() => { if (state && socket?.readyState === WebSocket.OPEN) send({ type: 'ping' }); }, 240_000);
 
 render();
 connect();
+load3D();

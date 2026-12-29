@@ -1,10 +1,10 @@
 :root {
-  --night: #27304f;
-  --dusk: #46557f;
-  --sea: #8fa3bd;
-  --fog: #dbe3ea;
-  --paper: #fbfcfe;
-  --lamp: #f2b632;
+  --night: #143c46;
+  --dusk: #2b6670;
+  --sea: #7fb0ad;
+  --fog: #d5ebe4;
+  --paper: #fffdf8;
+  --lamp: #ffd24a;
   --hand: "Mali", "Loma", cursive;
 }
 * { box-sizing: border-box; }
@@ -12,7 +12,7 @@ html { background: var(--fog); }
 body {
   margin: 0; min-height: 100dvh; color: var(--night);
   font: 400 1rem/1.6 "Bai Jamjuree", "Loma", sans-serif;
-  background: linear-gradient(var(--night) 0, var(--dusk) 9rem, var(--sea) 17rem, var(--fog) 27rem);
+  background: var(--fog);
 }
 #app { max-width: 60rem; margin: auto; padding: 1rem; }
 h1, h2, h3, p { margin: 0; }
@@ -29,9 +29,9 @@ button:disabled { cursor: not-allowed; }
 
 /* Home and lobby */
 .sheet { max-width: 30rem; margin: 2rem auto; }
-.sheet header { color: var(--paper); margin-bottom: 2rem; }
+.sheet header { background: var(--night); color: var(--paper); padding: 1.5rem; border-radius: 4px 4px 0 0; border-bottom: 10px dotted var(--lamp); }
 .sheet h1 { font-size: clamp(2rem, 9vw, 3rem); }
-.panel { background: var(--paper); padding: 1.5rem; border-radius: 4px; display: grid; gap: 1.25rem; }
+.panel { background: var(--paper); padding: 1.5rem; border-radius: 0 0 4px 4px; display: grid; gap: 1.25rem; }
 label { display: grid; gap: .25rem; font-weight: 600; }
 input { min-height: 44px; padding: .5rem .75rem; border: 2px solid var(--dusk); border-radius: 6px; background: #fff; width: 100%; }
 #room { text-transform: uppercase; letter-spacing: .15em; }
@@ -40,29 +40,24 @@ input { min-height: 44px; padding: .5rem .75rem; border: 2px solid var(--dusk); 
 .people { margin: 0; padding: 0; list-style: none; }
 .people li { padding: .5rem 0; border-bottom: 1px solid var(--fog); }
 
-/* The line of lanterns: one per player, in turn order */
-.line { display: flex; justify-content: space-around; margin: 0; padding: 0; list-style: none; border-top: 3px solid var(--sea); }
-.lantern { flex: 1; min-width: 0; padding: 0 .15rem; text-align: center; color: var(--paper); border: 0; background: none; line-height: 1.35; }
-.lantern svg { width: clamp(2.75rem, 11vw, 4.25rem); display: block; margin: 0 auto .25rem; overflow: visible; }
-.lantern .glass { fill: #c9a24a; }
-.lantern .flame { fill: #fff3cf; }
-.lantern .glow { fill: var(--lamp); opacity: 0; }
-.lantern.now .glass { fill: var(--lamp); }
-.lantern.now .glow { opacity: .35; }
-.lantern.out .glass { fill: #3a4568; }
-.lantern.out .flame { display: none; }
-.lantern .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.lantern small { display: block; font-size: .85rem; }
-button.lantern { outline: 2px dashed var(--lamp); border-radius: 8px; }
-.way { color: var(--paper); text-align: center; font-size: .9rem; margin-top: .5rem; }
+/* 3D table. Name tags are real HTML so they stay sharp and readable */
+.stage { position: relative; height: clamp(20rem, 56dvh, 36rem); overflow: hidden; border-radius: 4px 4px 0 0; background: var(--night); }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.stage .seat { position: absolute; left: 0; top: 0; pointer-events: none; }
+.stage .corner { top: .5rem; } .stage .left { left: .5rem; } .stage .right { left: auto; right: .5rem; }
+.seat { max-width: 7.5rem; padding: .15rem .6rem; border: 2px solid transparent; border-radius: 6px; background: var(--night); color: var(--paper); text-align: center; line-height: 1.3; }
+.seat .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.seat small, .pile small { display: block; font-size: .8125rem; }
+.seat.now { background: var(--lamp); color: var(--night); }
+.seat.out { background: #45606a; }
+button.seat, .stage button.seat { pointer-events: auto; min-height: 44px; background: #f27ba5; color: var(--night); border-color: var(--paper); }
+.line { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; padding: 1rem; background: var(--dusk); }
+.way { text-align: center; font-size: .9rem; }
 
 /* Table */
-.table { display: grid; grid-template-columns: auto 1fr auto; gap: 1rem; align-items: center; margin: 1.25rem 0; padding: 1rem; background: var(--paper); border-radius: 4px; }
+.table { display: grid; grid-template-columns: auto 1fr auto; gap: 1rem; align-items: center; margin: 0 0 .75rem; padding: 1rem; background: var(--paper); border-radius: 0 0 4px 4px; }
+.table.solo { grid-template-columns: 1fr; }
 .pile { text-align: center; font-size: .9rem; }
-.pile .face { width: 5.5rem; height: 7rem; margin: 0 auto .35rem; border-radius: 6px; display: grid; place-items: center; }
-.pile .face svg { width: 3.25rem; }
-.back { background: var(--night); box-shadow: 4px 4px 0 var(--sea); }
-.empty { border: 2px dashed var(--sea); }
 .status { text-align: center; }
 .status h2 { font-size: clamp(1.25rem, 4.5vw, 1.75rem); }
 .clock { height: 8px; margin: .75rem auto 0; max-width: 16rem; background: var(--fog); border-radius: 4px; overflow: hidden; }
@@ -71,27 +66,25 @@ button.lantern { outline: 2px dashed var(--lamp); border-radius: 8px; }
 .seen { margin: 1rem 0; padding: 1rem; background: var(--night); color: var(--paper); border-radius: 4px; }
 .seen ol { margin: .25rem 0 0; padding-left: 1.5rem; font-weight: 600; }
 
-/* Cards are addressed envelopes: flap on top, stamp in the middle */
+/* Cards look like paper labels from firework boxes */
 .hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
-.card { position: relative; display: flex; flex-direction: column; gap: .35rem; padding: 2.25rem .75rem .75rem; text-align: left; border: 2px solid var(--night); border-radius: 6px; background: var(--tint); overflow: hidden; }
-.card::before { content: ""; position: absolute; inset: 0 0 auto; height: 1.6rem; background: var(--night); opacity: .16; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.card { position: relative; display: flex; flex-direction: column; gap: .35rem; padding: 1.75rem .75rem .75rem; text-align: left; border: 2px solid var(--night); border-radius: 6px; background: var(--tint); overflow: hidden; }
+.card::before { content: ""; position: absolute; inset: 0 0 auto; height: 1rem; background: repeating-linear-gradient(90deg, var(--night) 0 .75rem, var(--paper) .75rem 1.5rem); }
 .card svg { width: 3rem; }
 .card .name { font-weight: 700; font-size: 1.05rem; }
 .card span:last-child { font-size: .875rem; line-height: 1.45; }
 .card[aria-pressed="true"] { background: var(--lamp); box-shadow: 0 0 0 3px var(--night); }
 .card:disabled { opacity: .6; }
-.c-peek { --tint: #cfe3ee; } .c-swap { --tint: #e6d6ec; } .c-shortcut { --tint: #cfe8d8; }
-.c-reverse { --tint: #f3d9d5; } .c-recall { --tint: #f1e6bd; } .c-dark { --tint: #a9b1c6; }
-.actions { position: sticky; bottom: 0; padding: .75rem 0; background: var(--fog); }
+.c-peek { --tint: #ffe9ad; } .c-swap { --tint: #bfe9de; } .c-shortcut { --tint: #d6ddf8; }
+.c-reverse { --tint: #fbcfde; } .c-recall { --tint: #ffd6b8; }
+.actions { justify-content: center; margin-top: 1rem; }
 .log { margin: 1rem 0 0; padding: 0; list-style: none; font-size: .925rem; }
-.log li { padding: .3rem 0; border-top: 1px solid #b9c5d3; }
+.log li { padding: .3rem 0; border-top: 1px solid #a9cfc6; }
 
 #toast { position: fixed; left: 50%; top: 1rem; transform: translateX(-50%); width: max-content; max-width: 90vw; padding: .6rem 1rem; border-radius: 6px; background: #8c2447; color: #fff; font-weight: 600; }
 #toast:empty { display: none; }
 
 @media (max-width: 34rem) {
   .table { gap: .5rem; padding: .75rem .5rem; }
-  .pile .face { width: 4rem; height: 5.25rem; }
-  .pile .face svg { width: 2.4rem; }
   .hand { grid-template-columns: 1fr 1fr; }
 }

@@ -2,7 +2,7 @@
 import { randomInt } from 'node:crypto';
 
 export const COMMANDS = { peek: 10, swap: 8, shortcut: 8, reverse: 8, recall: 8 };
-export const DARK = 'dark';
+export const BOOM = 'boom';
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 const HAND_SIZE = 3;
@@ -35,7 +35,7 @@ export function createGame(playerIds, rand = randomInt) {
   shuffle(commands, rand);
   const players = playerIds.map((id) => ({ id, hand: commands.splice(0, HAND_SIZE), alive: true }));
   // deck[0] is the top card.
-  const deck = shuffle([...commands, ...Array(n - 1).fill(DARK)], rand);
+  const deck = shuffle([...commands, ...Array(n - 1).fill(BOOM)], rand);
   const game = {
     players, deck, rand,
     discard: [],
@@ -70,7 +70,7 @@ export function play(game, id, card, targetId) {
   const index = me.hand.indexOf(card);
   if (index < 0) throw new RuleError('no_card', 'คุณไม่มีไพ่ใบนี้');
   if (card === 'peek' && game.peeked) {
-    throw new RuleError('second_peek', 'ใช้ช่องมองหมอกได้ครั้งเดียวต่อตา');
+    throw new RuleError('second_peek', 'ใช้ส่องไฟฉายได้ครั้งเดียวต่อตา');
   }
   let target;
   if (card === 'recall') {
@@ -118,7 +118,7 @@ export function draw(game, id) {
     return;
   }
   const card = game.fromBottom ? game.deck.pop() : game.deck.shift();
-  if (card === DARK) {
+  if (card === BOOM) {
     me.alive = false;
     me.hand = [];
     game.log.push({ type: 'out', player: id });
@@ -159,7 +159,7 @@ export function viewFor(game, id) {
     turn: game.phase === 'over' ? null : currentPlayer(game).id,
     direction: game.direction,
     deckCount: game.deck.length,
-    darkLeft: game.deck.filter((c) => c === DARK).length,
+    boomLeft: game.deck.filter((c) => c === BOOM).length,
     discardTop: game.discard.at(-1) ?? null,
     discardCount: game.discard.length,
     fromBottom: game.fromBottom,
@@ -168,6 +168,7 @@ export function viewFor(game, id) {
     canPeek: myTurn && game.phase === 'play' && !game.peeked,
     players: game.players.map((p) => ({ id: p.id, alive: p.alive, handCount: p.hand.length })),
     winners: game.winners,
+    logCount: game.log.length,
     log: game.log.slice(-12),
   };
 }

@@ -1,0 +1,10 @@
+# Free hosting on Render. In Render: New > Blueprint > choose this repo.
+services:
+  - type: web
+    name: nuu-phlu-taek
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /

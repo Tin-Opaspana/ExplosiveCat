@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { createRooms } from './rooms.js';
@@ -9,18 +10,34 @@ import * as rules from './game.js';
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/scene.js': ['scene.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/vendor/three.module.js': ['../node_modules/three/build/three.module.js', 'text/javascript; charset=utf-8'],
+  '/vendor/three.core.js': ['../node_modules/three/build/three.core.js', 'text/javascript; charset=utf-8'],
 };
+const packed = new Map(); // the 3D library is large and never changes while running
+
+async function load(path, [file]) {
+  if (packed.has(path)) return packed.get(path);
+  const body = gzipSync(await readFile(new URL(`../public/${file}`, import.meta.url)));
+  if (path.startsWith('/vendor/')) packed.set(path, body);
+  return body;
+}
 
 export function startServer({ port = 3000, ...options } = {}) {
   const lobby = createRooms(options);
 
   const http = createServer(async (req, res) => {
-    const file = FILES[req.url.split('?')[0]];
+    const path = req.url.split('?')[0];
+    const file = Object.hasOwn(FILES, path) && FILES[path];
     try {
       if (!file) throw new Error('not found');
-      const body = await readFile(new URL(`../public/${file[0]}`, import.meta.url));
-      res.writeHead(200, { 'content-type': file[1], 'cache-control': 'no-cache' }).end(body);
+      const body = await load(path, file);
+      res.writeHead(200, {
+        'content-type': file[1],
+        'content-encoding': 'gzip',
+        'cache-control': path.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache',
+      }).end(body);
     } catch {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('ไม่พบหน้านี้');
     }
@@ -50,6 +67,7 @@ export function startServer({ port = 3000, ...options } = {}) {
         try { msg = JSON.parse(data); } catch { msg = null; }
         if (!msg || typeof msg !== 'object') throw new rules.RuleError('bad_message', 'ข้อความไม่ถูกต้อง');
 
+        if (msg.type === 'ping') return;
         if (['create', 'join', 'rejoin'].includes(msg.type)) {
           if (seat) throw new rules.RuleError('in_room', 'คุณอยู่ในห้องแล้ว');
           if (msg.type === 'create') enter(lobby.create(msg.name, send));
@@ -108,5 +126,5 @@ export function startServer({ port = 3000, ...options } = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { port } = await startServer({ port: Number(process.env.PORT) || 3000 });
-  console.log(`Lostlight Archive: http://localhost:${port}`);
+  console.log(`Nuu Phlu Taek: http://localhost:${port}`);
 }
